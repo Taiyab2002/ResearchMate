@@ -1,354 +1,254 @@
-
 const API_BASE_URL = "http://127.0.0.1:8000/api";
+
+window.addEventListener("storage", event => {
+    if (event.key === "rm_access_token" && !event.newValue) {
+        window.location.replace("index.html");
+    }
+});
 
 const profileForm = document.getElementById("profileForm");
 const profileMessage = document.getElementById("profileMessage");
 const preferencesMessage = document.getElementById("preferencesMessage");
 const saveProfileButton = document.getElementById("saveProfileButton");
 
-let originalProfile = {
-    full_name: "",
-    university: "",
-    department: ""
+const FIELD_IDS = {
+    full_name: "fullName",
+    university: "university",
+    department: "department",
+    student_id: "studentId",
+    study_level: "studyLevel",
+    bio: "bio"
 };
 
+const DEFAULT_PROFILE = {
+    full_name: "",
+    email: "",
+    university: "",
+    department: "",
+    student_id: "",
+    study_level: "",
+    bio: "",
+    email_notifications: true,
+    research_tips: true
+};
 
-// ========================================
-// Authentication
-// ========================================
+let originalProfile = { ...DEFAULT_PROFILE };
 
 function getAccessToken() {
     return localStorage.getItem("rm_access_token");
 }
 
-function getRefreshToken() {
-    return localStorage.getItem("rm_refresh_token");
-}
-
-function redirectToLogin() {
+function clearSessionAndRedirect() {
     localStorage.removeItem("rm_access_token");
     localStorage.removeItem("rm_refresh_token");
-
-    window.location.href = "index.html";
+    window.location.replace("index.html");
 }
 
+let refreshPromise = null;
 
-// ========================================
-// Refresh Access Token
-// ========================================
+function refreshAccessToken() {
+    if (refreshPromise) return refreshPromise;
 
-async function refreshAccessToken() {
-    const refreshToken = getRefreshToken();
-
+    refreshPromise = (async () => {
+    const refreshToken = localStorage.getItem("rm_refresh_token");
     if (!refreshToken) {
-        redirectToLogin();
-        throw new Error("Session expired. Please login again.");
+        clearSessionAndRedirect();
+        throw new Error("Session expired. Please log in again.");
     }
 
-    try {
-        const response = await fetch(
-            `${API_BASE_URL}/token/refresh/`,
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    refresh: refreshToken
-                })
-            }
-        );
+    const response = await fetch(`${API_BASE_URL}/token/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: refreshToken })
+    });
 
-        if (!response.ok) {
-            redirectToLogin();
-            throw new Error("Session expired. Please login again.");
-        }
-
-        const data = await response.json();
-
-        localStorage.setItem("rm_access_token", data.access);
-
-        if (data.refresh) {
-            localStorage.setItem("rm_refresh_token", data.refresh);
-        }
-
-        return data.access;
-
-    } catch (error) {
-        console.error("Token refresh error:", error);
-        throw error;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.access) {
+        clearSessionAndRedirect();
+        throw new Error("Session expired. Please log in again.");
     }
+
+    localStorage.setItem("rm_access_token", data.access);
+    if (data.refresh) localStorage.setItem("rm_refresh_token", data.refresh);
+    return data.access;
+
+    })();
+
+    return refreshPromise.finally(() => {
+        refreshPromise = null;
+    });
 }
-
-
-// ========================================
-// Authenticated API Request
-// ========================================
 
 async function authenticatedRequest(url, options = {}) {
-    let accessToken = getAccessToken();
-
-    if (!accessToken) {
-        redirectToLogin();
-        throw new Error("Please login to access your profile.");
+    let token = getAccessToken();
+    if (!token) {
+        clearSessionAndRedirect();
+        throw new Error("Please log in to access your profile.");
     }
 
-    const requestOptions = {
+    const makeRequest = currentToken => fetch(url, {
         ...options,
         headers: {
             ...(options.headers || {}),
-            "Authorization": `Bearer ${accessToken}`,
-            "Content-Type": "application/json"
+            Authorization: `Bearer ${currentToken}`,
+            ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" })
         }
-    };
+    });
 
-    let response = await fetch(url, requestOptions);
-
+    let response = await makeRequest(token);
     if (response.status === 401) {
-        accessToken = await refreshAccessToken();
-
-        requestOptions.headers.Authorization =
-            `Bearer ${accessToken}`;
-
-        response = await fetch(url, requestOptions);
+        token = await refreshAccessToken();
+        response = await makeRequest(token);
     }
-
+    if (response.status === 401) {
+        clearSessionAndRedirect();
+        throw new Error("Session expired. Please log in again.");
+    }
     return response;
 }
 
+function getFormProfile() {
+    const profile = {};
+    Object.entries(FIELD_IDS).forEach(([key, id]) => {
+        profile[key] = document.getElementById(id)?.value?.trim() || "";
+    });
+    profile.email_notifications = document.getElementById("emailNotifications").checked;
+    profile.research_tips = document.getElementById("researchTips").checked;
+    return profile;
+}
 
-// ========================================
-// Profile Preview
-// ========================================
+function getIdentityLabel(studyLevel) {
+    if (!studyLevel) return "ResearchMate Member";
+    if (["Student", "Employee", "Researcher", "Faculty / Professor"].includes(studyLevel)) {
+        return studyLevel;
+    }
+    if (studyLevel === "PhD") return "PhD Researcher";
+    if (studyLevel === "Other") return "ResearchMate Member";
+    return `Student · ${studyLevel}`;
+}
 
 function updateProfilePreview() {
-    const name = document.getElementById("fullName").value.trim();
-    const email = document.getElementById("email").value.trim();
-    const university = document.getElementById("university").value.trim();
-    const department = document.getElementById("department").value.trim();
-
-    document.getElementById("profileNamePreview").textContent =
-        name || "Your Name";
-
+    const profile = getFormProfile();
+    const name = profile.full_name || "Your Name";
+    document.getElementById("profileNamePreview").textContent = name;
     document.getElementById("profileEmailPreview").textContent =
-        email || "Email unavailable";
+        document.getElementById("email").value || "Email unavailable";
 
-    const initials = name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map(part => part[0].toUpperCase())
-        .join("");
+    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2)
+        .map(part => part[0].toUpperCase()).join("");
+    document.getElementById("avatarPreview").textContent = initials || "?";
 
-    document.getElementById("avatarPreview").textContent =
-        initials || "?";
+    const identity = getIdentityLabel(profile.study_level);
+    document.getElementById("profileIdentityBadge").textContent = identity;
+    document.getElementById("accountTypeBadge").textContent = identity;
 
-    const complete = Boolean(name && university && department);
-
+    const complete = Boolean(profile.full_name && profile.university && profile.department);
     const status = document.getElementById("profileStatus");
-
     status.textContent = complete ? "Complete" : "Incomplete";
-
-    status.className = complete
-        ? "badge text-bg-success"
-        : "badge text-bg-warning";
+    status.className = `badge ${complete ? "text-bg-success" : "text-bg-warning"}`;
 }
 
+function setProfileForm(profile) {
+    Object.entries(FIELD_IDS).forEach(([key, id]) => {
+        document.getElementById(id).value = profile[key] || "";
+    });
+    document.getElementById("email").value = profile.email || "";
+    document.getElementById("emailNotifications").checked = profile.email_notifications !== false;
+    document.getElementById("researchTips").checked = profile.research_tips !== false;
+    updateProfilePreview();
+}
 
-// ========================================
-// Load Profile From Backend
-// ========================================
+Object.values(FIELD_IDS).forEach(id => {
+    document.getElementById(id)?.addEventListener("input", updateProfilePreview);
+    document.getElementById(id)?.addEventListener("change", updateProfilePreview);
+});
+
+document.getElementById("emailNotifications").addEventListener("change", updateProfilePreview);
+document.getElementById("researchTips").addEventListener("change", updateProfilePreview);
+
+function showMessage(element, message, type = "secondary") {
+    element.textContent = message;
+    element.className = `small mt-3 mb-0 text-${type}`;
+}
 
 async function loadProfile() {
-    profileMessage.textContent = "Loading your profile...";
-    profileMessage.className = "text-secondary small mt-3 mb-0";
-
+    showMessage(profileMessage, "Loading your profile...");
     try {
-        const response = await authenticatedRequest(
-            `${API_BASE_URL}/profile/`,
-            {
-                method: "GET"
-            }
-        );
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/`);
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.detail || "Unable to load profile information.");
 
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-
-            throw new Error(
-                errorData.detail || "Unable to load profile information."
-            );
-        }
-
-        const data = await response.json();
-
-        originalProfile = {
-            full_name: data.full_name || "",
-            university: data.university || "",
-            department: data.department || ""
-        };
-
-        document.getElementById("fullName").value =
-            originalProfile.full_name;
-
-        document.getElementById("university").value =
-            originalProfile.university;
-
-        document.getElementById("department").value =
-            originalProfile.department;
-
-        // Current Backend serializer does not expose email.
-        document.getElementById("email").value = "";
-
-        updateProfilePreview();
-
-        profileMessage.textContent =
-            "Profile loaded successfully.";
-
-        profileMessage.className =
-            "text-success small mt-3 mb-0";
-
+        originalProfile = { ...DEFAULT_PROFILE, ...data };
+        setProfileForm(originalProfile);
+        showMessage(profileMessage, "Profile loaded successfully.", "success");
     } catch (error) {
         console.error("Profile loading error:", error);
-
-        profileMessage.textContent =
-            error.message || "Unable to load your profile.";
-
-        profileMessage.className =
-            "text-danger small mt-3 mb-0";
+        showMessage(profileMessage, error.message || "Unable to load your profile.", "danger");
     }
 }
 
-
-// ========================================
-// Save Profile To Backend
-// ========================================
-
-profileForm.addEventListener("submit", async function (event) {
+profileForm.addEventListener("submit", async event => {
     event.preventDefault();
+    if (!profileForm.reportValidity()) return;
 
-    if (!profileForm.reportValidity()) {
-        return;
-    }
-
-    const fullName =
-        document.getElementById("fullName").value.trim();
-
-    const university =
-        document.getElementById("university").value.trim();
-
-    const department =
-        document.getElementById("department").value.trim();
-
-    const profileData = {
-        full_name: fullName,
-        university: university,
-        department: department
-    };
-
+    const profileData = getFormProfile();
     saveProfileButton.disabled = true;
     saveProfileButton.textContent = "Saving...";
-
-    profileMessage.textContent = "Updating your profile...";
-    profileMessage.className =
-        "text-secondary small mt-3 mb-0";
+    showMessage(profileMessage, "Updating your profile...");
 
     try {
-        const response = await authenticatedRequest(
-            `${API_BASE_URL}/profile/`,
-            {
-                method: "PATCH",
-                body: JSON.stringify(profileData)
-            }
-        );
-
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, {
+            method: "PATCH",
+            body: JSON.stringify(profileData)
+        });
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-
-            const errorMessage = Object.values(errorData)
-                .flat()
-                .join(" ");
-
-            throw new Error(
-                errorMessage || "Unable to update your profile."
-            );
+            const message = Object.values(data).flat().join(" ");
+            throw new Error(message || "Unable to update your profile.");
         }
 
-        const updatedData = await response.json();
-
-        originalProfile = {
-            full_name: updatedData.full_name || fullName,
-            university: updatedData.university || university,
-            department: updatedData.department || department
-        };
-
-        updateProfilePreview();
-
-        profileMessage.textContent =
-            "Successfully saved to Backend: Full Name, University and Department. Student ID, Study Level and About Me are not saved yet.";
-
-        profileMessage.className =
-            "text-success small mt-3 mb-0";
-
+        originalProfile = { ...DEFAULT_PROFILE, ...data };
+        setProfileForm(originalProfile);
+        showMessage(profileMessage, "All profile fields have been saved successfully.", "success");
     } catch (error) {
         console.error("Profile update error:", error);
-
-        profileMessage.textContent =
-            error.message || "Unable to update your profile.";
-
-        profileMessage.className =
-            "text-danger small mt-3 mb-0";
-
+        showMessage(profileMessage, error.message || "Unable to update your profile.", "danger");
     } finally {
         saveProfileButton.disabled = false;
         saveProfileButton.textContent = "Save Changes";
     }
 });
 
-
-// ========================================
-// Reset Profile Form
-// ========================================
-
-profileForm.addEventListener("reset", function () {
+profileForm.addEventListener("reset", () => {
     setTimeout(() => {
-        document.getElementById("fullName").value =
-            originalProfile.full_name;
-
-        document.getElementById("university").value =
-            originalProfile.university;
-
-        document.getElementById("department").value =
-            originalProfile.department;
-
-        updateProfilePreview();
-
-        profileMessage.textContent =
-            "Form restored to the last saved profile information.";
-
-        profileMessage.className =
-            "text-secondary small mt-3 mb-0";
-
+        setProfileForm(originalProfile);
+        showMessage(profileMessage, "Form restored to the last saved information.");
     }, 0);
 });
 
-
-// ========================================
-// Preferences
-// ========================================
-
-document.getElementById("savePreferences").addEventListener("click", function () {
-    preferencesMessage.textContent =
-        "Preferences cannot be saved yet because Backend support is not available.";
-
-    preferencesMessage.className =
-        "text-warning small mt-3 mb-0";
+document.getElementById("savePreferences").addEventListener("click", async () => {
+    const preferences = {
+        email_notifications: document.getElementById("emailNotifications").checked,
+        research_tips: document.getElementById("researchTips").checked
+    };
+    const button = document.getElementById("savePreferences");
+    button.disabled = true;
+    try {
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, {
+            method: "PATCH",
+            body: JSON.stringify(preferences)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(Object.values(data).flat().join(" ") || "Unable to save preferences.");
+        originalProfile = { ...originalProfile, ...data };
+        document.getElementById("emailNotifications").checked = originalProfile.email_notifications !== false;
+        document.getElementById("researchTips").checked = originalProfile.research_tips !== false;
+        showMessage(preferencesMessage, "Preferences saved successfully.", "success");
+    } catch (error) {
+        showMessage(preferencesMessage, error.message || "Unable to save preferences.", "danger");
+    } finally {
+        button.disabled = false;
+    }
 });
 
-
-// ========================================
-// Initial Setup
-// ========================================
-
-document.addEventListener("DOMContentLoaded", function () {
-    loadProfile();
-});
+document.addEventListener("DOMContentLoaded", loadProfile);

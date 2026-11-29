@@ -2,9 +2,17 @@
 /* =========================================================
    ResearchMate - Paper Library
    Backend API Integration
+   Paper + PDF Upload
+   Failed Upload Does NOT Delete Paper
 ========================================================= */
 
 const API_BASE = "http://127.0.0.1:8000/api/";
+
+window.addEventListener("storage", event => {
+    if (event.key === "rm_access_token" && !event.newValue) {
+        window.location.replace("index.html");
+    }
+});
 
 let papers = [];
 let projects = [];
@@ -58,7 +66,12 @@ function redirectToLogin() {
     window.location.href = "index.html";
 }
 
-async function refreshAccessToken() {
+let refreshPromise = null;
+
+function refreshAccessToken() {
+    if (refreshPromise) return refreshPromise;
+
+    refreshPromise = (async () => {
     const refreshToken = getRefreshToken();
 
     if (!refreshToken) {
@@ -88,7 +101,17 @@ async function refreshAccessToken() {
 
     localStorage.setItem("rm_access_token", data.access);
 
+    if (data.refresh) {
+        localStorage.setItem("rm_refresh_token", data.refresh);
+    }
+
     return data.access;
+
+    })();
+
+    return refreshPromise.finally(() => {
+        refreshPromise = null;
+    });
 }
 
 /* =========================================================
@@ -126,8 +149,7 @@ async function apiRequest(endpoint, options = {}, retry = true) {
     }
 
     if (response.status === 401 && retry) {
-        token = await refreshAccessToken();
-
+        await refreshAccessToken();
         return apiRequest(endpoint, options, false);
     }
 
@@ -146,7 +168,9 @@ async function apiRequest(endpoint, options = {}, retry = true) {
                 .map(([field, messages]) => {
                     const message = Array.isArray(messages)
                         ? messages.join(", ")
-                        : messages;
+                        : typeof messages === "object"
+                            ? JSON.stringify(messages)
+                            : messages;
 
                     return `${field}: ${message}`;
                 })
@@ -305,7 +329,6 @@ function populateProjectDropdown() {
         `;
 
         paperProjectSelect.disabled = true;
-
         return;
     }
 
@@ -367,8 +390,8 @@ function updateStatistics() {
     }
 
     /*
-       The current backend does not have a PDF field.
-       Therefore, PDF count cannot be retrieved from the API.
+       PDF count will remain unavailable until
+       upload records are loaded from the API.
     */
 
     if (pdfPapersElement) {
@@ -674,7 +697,7 @@ function showPaperDetails(paperId) {
 
                 <div class="detail-item">
                     <strong>PDF</strong>
-                    <p>PDF upload is not currently supported by the backend.</p>
+                    <p>PDF attachment is managed through the ResearchMate upload service.</p>
                 </div>
 
             </div>
@@ -685,7 +708,40 @@ function showPaperDetails(paperId) {
 }
 
 /* =========================================================
-   ADD NEW PAPER - BACKEND
+   PDF UPLOAD - BACKEND
+========================================================= */
+
+async function uploadPaperPDF(file, paperId, projectId) {
+    const formData = new FormData();
+
+    formData.append("file", file);
+    formData.append("paper", String(paperId));
+    formData.append("project", String(projectId));
+
+    const uploadResult = await apiRequest("uploads/", {
+        method: "POST",
+        body: formData
+    });
+
+    if (!uploadResult || !uploadResult.id) {
+        throw new Error(
+            "PDF upload response was invalid. Upload record ID was not returned."
+        );
+    }
+
+    if (!["processed", "ocr_processed"].includes(uploadResult.processing_status)) {
+        const status = uploadResult.processing_status || "unknown";
+
+        throw new Error(
+            `PDF was uploaded, but text extraction was unsuccessful. Processing status: ${status}`
+        );
+    }
+
+    return uploadResult;
+}
+
+/* =========================================================
+   ADD NEW PAPER + OPTIONAL PDF - BACKEND
 ========================================================= */
 
 async function handleAddPaper(event) {
@@ -694,7 +750,9 @@ async function handleAddPaper(event) {
     if (!paperForm) return;
 
     if (projects.length === 0) {
-        showError("You need to create a research project before adding a paper.");
+        showError(
+            "You need to create a research project before adding a paper."
+        );
         return;
     }
 
@@ -713,6 +771,12 @@ async function handleAddPaper(event) {
 
     const paperFile = document.getElementById("paperFile");
 
+    const file = paperFile?.files?.[0] || null;
+
+    /* -------------------------
+       VALIDATION
+    ------------------------- */
+
     if (!title || !authors || !year || !projectId) {
         showError("Please fill in all required fields.");
         return;
@@ -723,44 +787,96 @@ async function handleAddPaper(event) {
         return;
     }
 
-    if (!projects.some(project => String(project.id) === String(projectId))) {
+    if (!projects.some(
+        project => String(project.id) === String(projectId)
+    )) {
         showError("Please select a valid research project.");
         return;
     }
 
-    if (paperFile?.files.length > 0) {
-        const file = paperFile.files[0];
+    if (file) {
+        const isPDF =
+            file.type === "application/pdf" ||
+            file.name.toLowerCase().endsWith(".pdf");
 
-        if (file.type !== "application/pdf") {
+        if (!isPDF) {
             showError("Please select a valid PDF file.");
             return;
         }
+
+        if (file.size > 20 * 1024 * 1024) {
+            showError("PDF file size must not exceed 20 MB.");
+            return;
+        }
     }
+
+    /* -------------------------
+       DISABLE SUBMIT BUTTON
+    ------------------------- */
 
     const submitButton = paperForm.querySelector(
         'button[type="submit"]'
     );
 
+    const originalButtonText = submitButton
+        ? submitButton.textContent
+        : "Add Paper";
+
     if (submitButton) {
         submitButton.disabled = true;
-        submitButton.textContent = "Saving...";
+        submitButton.textContent = file
+            ? "Saving Paper & Uploading PDF..."
+            : "Saving Paper...";
     }
 
+    let createdPaper = null;
+
     const paperData = {
-        title: title,
-        authors: authors,
-        year: year,
-        journal: journal,
-        keywords: keywords,
+        title,
+        authors,
+        year,
+        journal,
+        keywords,
         project: Number(projectId),
         bookmarked: false
     };
 
     try {
-        await apiRequest("papers/", {
+
+        /* -------------------------
+           STEP 1: CREATE PAPER
+        ------------------------- */
+
+        createdPaper = await apiRequest("papers/", {
             method: "POST",
             body: JSON.stringify(paperData)
         });
+
+        if (!createdPaper || !createdPaper.id) {
+            throw new Error(
+                "Paper creation response was invalid. Paper ID was not returned."
+            );
+        }
+
+        /* -------------------------
+           STEP 2: UPLOAD PDF
+        ------------------------- */
+
+        if (file) {
+            if (submitButton) {
+                submitButton.textContent = "Uploading PDF...";
+            }
+
+            await uploadPaperPDF(
+                file,
+                createdPaper.id,
+                projectId
+            );
+        }
+
+        /* -------------------------
+           STEP 3: SUCCESS
+        ------------------------- */
 
         paperForm.reset();
 
@@ -768,16 +884,52 @@ async function handleAddPaper(event) {
 
         await loadPapers();
 
-        alert("Research paper added successfully!");
+        alert(
+            file
+                ? "Paper and PDF uploaded successfully! PDF text extraction completed."
+                : "Research paper added successfully!"
+        );
 
     } catch (error) {
-        console.error("Add paper error:", error);
-        showError(error.message);
+
+        console.error("Paper creation / PDF upload error:", error);
+
+        /*
+           IMPORTANT:
+           Never delete the Paper automatically.
+           Keep it even if PDF upload or extraction fails.
+        */
+
+        if (createdPaper?.id) {
+
+            try {
+                await loadPapers();
+            } catch (refreshError) {
+                console.error(
+                    "Paper list refresh failed:",
+                    refreshError
+                );
+            }
+
+            if (file) {
+                showError(
+                    `Paper was saved successfully (ID: ${createdPaper.id}), but PDF upload or text extraction failed.\n\n${error.message}\n\nYour Paper has NOT been deleted.`
+                );
+            } else {
+                showError(
+                    `Paper was saved, but another operation failed.\n\n${error.message}`
+                );
+            }
+
+        } else {
+            showError(error.message);
+        }
 
     } finally {
+
         if (submitButton) {
             submitButton.disabled = false;
-            submitButton.textContent = "Add Paper";
+            submitButton.textContent = originalButtonText;
         }
     }
 }

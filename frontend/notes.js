@@ -1,6 +1,12 @@
 
 const API_BASE = "http://127.0.0.1:8000/api/";
 
+window.addEventListener("storage", event => {
+    if (event.key === "rm_access_token" && !event.newValue) {
+        window.location.replace("index.html");
+    }
+});
+
 const notesGrid = document.getElementById("notesGrid");
 const noteForm = document.getElementById("noteForm");
 const noteModal = document.getElementById("noteModal");
@@ -34,7 +40,12 @@ function getAccessToken() {
     return localStorage.getItem("rm_access_token");
 }
 
-async function refreshAccessToken() {
+let refreshPromise = null;
+
+function refreshAccessToken() {
+    if (refreshPromise) return refreshPromise;
+
+    refreshPromise = (async () => {
     const refreshToken = localStorage.getItem("rm_refresh_token");
 
     if (!refreshToken) {
@@ -69,6 +80,12 @@ async function refreshAccessToken() {
         console.error("Token refresh error:", error);
         return false;
     }
+
+    })();
+
+    return refreshPromise.finally(() => {
+        refreshPromise = null;
+    });
 }
 
 async function apiRequest(endpoint, options = {}, retry = true) {

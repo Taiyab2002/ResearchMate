@@ -1,6 +1,12 @@
 
 const API_BASE = "http://127.0.0.1:8000/api/";
 
+window.addEventListener("storage", event => {
+    if (event.key === "rm_access_token" && !event.newValue) {
+        window.location.replace("index.html");
+    }
+});
+
 // =====================================
 // DOM Elements
 // =====================================
@@ -45,7 +51,12 @@ if (!accessToken || !refreshToken) {
 // API Helper
 // =====================================
 
-async function refreshAccessToken() {
+let refreshPromise = null;
+
+function refreshAccessToken() {
+    if (refreshPromise) return refreshPromise;
+
+    refreshPromise = (async () => {
 
     if (!refreshToken) {
         throw new Error("Session expired. Please log in again.");
@@ -68,10 +79,20 @@ async function refreshAccessToken() {
     }
 
     accessToken = data.access;
-
     localStorage.setItem("rm_access_token", accessToken);
 
+    if (data.refresh) {
+        refreshToken = data.refresh;
+        localStorage.setItem("rm_refresh_token", refreshToken);
+    }
+
     return accessToken;
+
+    })();
+
+    return refreshPromise.finally(() => {
+        refreshPromise = null;
+    });
 }
 
 

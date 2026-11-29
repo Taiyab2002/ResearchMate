@@ -1,16 +1,93 @@
 
 const API_BASE = "http://127.0.0.1:8000/api/";
 
-
 // =====================================
 // Authentication
 // =====================================
 
 let accessToken = localStorage.getItem("rm_access_token");
-const refreshToken = localStorage.getItem("rm_refresh_token");
+let refreshToken = localStorage.getItem("rm_refresh_token");
 
-if (!accessToken || !refreshToken) {
-    window.location.replace("index.html");
+let refreshPromise = null;
+
+window.addEventListener("storage", event => {
+    if (event.key === "rm_access_token") {
+        accessToken = event.newValue;
+    }
+
+    if (event.key === "rm_refresh_token") {
+        refreshToken = event.newValue;
+    }
+
+    // অন্য Tab থেকে Logout হলে এই Tab-ও Logout হবে।
+    if (
+        (event.key === "rm_access_token" ||
+         event.key === "rm_refresh_token") &&
+        !localStorage.getItem("rm_access_token") &&
+        !localStorage.getItem("rm_refresh_token")
+    ) {
+        window.location.replace("index.html");
+    }
+});
+
+
+// =====================================
+// Refresh Access Token
+// =====================================
+
+function refreshAccessToken() {
+
+    if (refreshPromise) {
+        return refreshPromise;
+    }
+
+    refreshPromise = (async () => {
+
+        // সবসময় সর্বশেষ Refresh Token ব্যবহার করবে।
+        refreshToken = localStorage.getItem("rm_refresh_token");
+
+        if (!refreshToken) {
+            throw new Error("Session expired. Please log in again.");
+        }
+
+        const response = await fetch(`${API_BASE}token/refresh/`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                refresh: refreshToken
+            })
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok || !data || !data.access) {
+            throw new Error("Session expired. Please log in again.");
+        }
+
+        // নতুন Access Token সংরক্ষণ।
+        accessToken = data.access;
+
+        localStorage.setItem("rm_access_token", accessToken);
+
+        // Backend Refresh Token Rotate করলে নতুন Token সংরক্ষণ।
+        if (data.refresh) {
+            refreshToken = data.refresh;
+
+            localStorage.setItem(
+                "rm_refresh_token",
+                refreshToken
+            );
+        }
+
+        return accessToken;
+
+    })();
+
+    return refreshPromise.finally(() => {
+        refreshPromise = null;
+    });
 }
 
 
@@ -18,42 +95,17 @@ if (!accessToken || !refreshToken) {
 // API Helper
 // =====================================
 
-async function refreshAccessToken() {
-
-    if (!refreshToken) {
-        throw new Error("Session expired. Please log in again.");
-    }
-
-    const response = await fetch(`${API_BASE}token/refresh/`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            refresh: refreshToken
-        })
-    });
-
-    const data = await response.json().catch(() => null);
-
-    if (!response.ok || !data.access) {
-        throw new Error("Session expired. Please log in again.");
-    }
-
-    accessToken = data.access;
-
-    localStorage.setItem("rm_access_token", accessToken);
-
-    return accessToken;
-}
-
-
 async function apiRequest(endpoint, retry = true) {
+
+    // অন্য Tab থেকে Token Update হলে সর্বশেষ Token নেবে।
+    accessToken = localStorage.getItem("rm_access_token");
 
     const response = await fetch(`${API_BASE}${endpoint}`, {
         method: "GET",
         headers: {
-            "Authorization": `Bearer ${accessToken}`,
+            ...(accessToken
+                ? { "Authorization": `Bearer ${accessToken}` }
+                : {}),
             "Content-Type": "application/json"
         }
     });
@@ -71,6 +123,10 @@ async function apiRequest(endpoint, retry = true) {
 
     if (!response.ok) {
         throw new Error(`API request failed: ${response.status}`);
+    }
+
+    if (response.status === 204) {
+        return null;
     }
 
     return response.json();
@@ -182,7 +238,6 @@ function getProgressFillClass(index) {
 function updateSummary(projects, papers) {
 
     const activeProjects = projects.length;
-
     const savedPapers = papers.length;
 
     document.getElementById("activeProjectsCount").textContent =
@@ -190,9 +245,6 @@ function updateSummary(projects, papers) {
 
     document.getElementById("savedPapersCount").textContent =
         savedPapers;
-
-
-    // Calculate average project progress
 
     let averageProgress = 0;
 
@@ -211,13 +263,11 @@ function updateSummary(projects, papers) {
         );
     }
 
-
     document.getElementById("overallProgress").textContent =
         `${averageProgress}%`;
 
     document.getElementById("overallProgressBar").style.width =
         `${averageProgress}%`;
-
 }
 
 
@@ -241,13 +291,11 @@ function renderProjects(projects) {
         return;
     }
 
-
     const recentProjects = projects.slice(0, 3);
 
     container.innerHTML = recentProjects.map((project, index) => {
 
         const title = escapeHTML(project.title || "Untitled Project");
-
         const field = escapeHTML(project.field || "Research Project");
 
         const progress = Math.min(
@@ -256,13 +304,10 @@ function renderProjects(projects) {
         );
 
         const color = getProgressColor(index);
-
         const fillClass = getProgressFillClass(index);
-
         const initials = getProjectInitials(project.title);
 
         return `
-
             <div class="project-item">
 
                 <div class="project-mark ${color}">
@@ -276,12 +321,10 @@ function renderProjects(projects) {
                     <p>${field}</p>
 
                     <div class="progress-track">
-
                         <div
                             class="progress-fill ${fillClass}"
                             style="width: ${progress}%"
                         ></div>
-
                     </div>
 
                     <small>${progress}% complete</small>
@@ -289,11 +332,9 @@ function renderProjects(projects) {
                 </div>
 
             </div>
-
         `;
 
     }).join("");
-
 }
 
 
@@ -307,46 +348,31 @@ function renderActivity(projects, papers) {
 
     const activities = [];
 
-
-    // Project activities
-
     projects.forEach(project => {
 
         activities.push({
 
             title: "Project created",
-
             description: project.title || "A new research project",
-
             date: project.created_at,
-
             type: "project"
 
         });
 
     });
 
-
-    // Paper activities
-
     papers.forEach(paper => {
 
         activities.push({
 
             title: "Paper added",
-
             description: paper.title || "A new academic paper",
-
             date: paper.created_at,
-
             type: "paper"
 
         });
 
     });
-
-
-    // Sort by creation date
 
     activities.sort((a, b) => {
 
@@ -354,9 +380,7 @@ function renderActivity(projects, papers) {
 
     });
 
-
     const recentActivities = activities.slice(0, 5);
-
 
     if (!recentActivities.length) {
 
@@ -370,15 +394,12 @@ function renderActivity(projects, papers) {
         return;
     }
 
-
     container.innerHTML = recentActivities.map(activity => {
 
         const isProject = activity.type === "project";
-
         const dotClass = isProject ? "purple-dot" : "blue-dot";
 
         return `
-
             <div class="activity-item">
 
                 <span class="activity-dot ${dotClass}"></span>
@@ -394,11 +415,9 @@ function renderActivity(projects, papers) {
                 </div>
 
             </div>
-
         `;
 
     }).join("");
-
 }
 
 
@@ -414,29 +433,21 @@ async function loadDashboard() {
     const activityContainer =
         document.getElementById("dashboardActivity");
 
-
     try {
 
         const [projectsResponse, papersResponse] = await Promise.all([
 
             apiRequest("projects/"),
-
             apiRequest("papers/")
 
         ]);
 
-
         const projects = getList(projectsResponse);
-
         const papers = getList(papersResponse);
 
-
         updateSummary(projects, papers);
-
         renderProjects(projects);
-
         renderActivity(projects, papers);
-
 
     } catch (error) {
 
@@ -448,8 +459,10 @@ async function loadDashboard() {
         ) {
 
             localStorage.removeItem("rm_access_token");
-
             localStorage.removeItem("rm_refresh_token");
+
+            accessToken = null;
+            refreshToken = null;
 
             alert("Your session has expired. Please log in again.");
 
@@ -457,7 +470,6 @@ async function loadDashboard() {
 
             return;
         }
-
 
         projectsContainer.innerHTML = `
             <div class="activity-note">
@@ -471,9 +483,7 @@ async function loadDashboard() {
                 Unable to load recent activity.
             </div>
         `;
-
     }
-
 }
 
 
@@ -485,14 +495,62 @@ const logoutButton = document.getElementById("logoutButton");
 
 if (logoutButton) {
 
-    logoutButton.addEventListener("click", function () {
+    logoutButton.addEventListener("click", async function (event) {
 
-        localStorage.removeItem("rm_access_token");
+        event.preventDefault();
 
-        localStorage.removeItem("rm_refresh_token");
+        if (logoutButton.disabled) return;
 
+        logoutButton.disabled = true;
+
+        const currentRefreshToken =
+            localStorage.getItem("rm_refresh_token");
+
+        const currentAccessToken =
+            localStorage.getItem("rm_access_token");
+
+        try {
+
+            if (currentRefreshToken) {
+
+                await fetch(`${API_BASE}logout/`, {
+
+                    method: "POST",
+
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(currentAccessToken
+                            ? {
+                                "Authorization": `Bearer ${currentAccessToken}`
+                            }
+                            : {})
+                    },
+
+                    body: JSON.stringify({
+                        refresh: currentRefreshToken
+                    })
+
+                });
+            }
+
+        } catch (error) {
+
+            console.warn(
+                "Server-side logout could not be confirmed:",
+                error
+            );
+
+        } finally {
+
+            localStorage.removeItem("rm_access_token");
+            localStorage.removeItem("rm_refresh_token");
+
+            accessToken = null;
+            refreshToken = null;
+
+            window.location.replace("index.html");
+        }
     });
-
 }
 
 
@@ -500,8 +558,47 @@ if (logoutButton) {
 // Initialize Dashboard
 // =====================================
 
-if (accessToken && refreshToken) {
+async function initializeDashboard() {
 
-    loadDashboard();
+    // Refresh Token না থাকলে Session Restore সম্ভব নয়।
+    refreshToken = localStorage.getItem("rm_refresh_token");
 
+    if (!refreshToken) {
+
+        localStorage.removeItem("rm_access_token");
+
+        window.location.replace("index.html");
+
+        return;
+    }
+
+    accessToken = localStorage.getItem("rm_access_token");
+
+    try {
+
+        // Access Token না থাকলে আগে Refresh Token ব্যবহার করবে।
+        if (!accessToken) {
+            await refreshAccessToken();
+        }
+
+        await loadDashboard();
+
+    } catch (error) {
+
+        console.error("Session restoration failed:", error);
+
+        localStorage.removeItem("rm_access_token");
+        localStorage.removeItem("rm_refresh_token");
+
+        accessToken = null;
+        refreshToken = null;
+
+        alert("Your session has expired. Please log in again.");
+
+        window.location.replace("index.html");
+    }
 }
+
+
+// Dashboard চালু
+initializeDashboard();
