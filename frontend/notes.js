@@ -1,5 +1,5 @@
 
-const API_BASE = "http://127.0.0.1:8000/api/";
+const API_BASE = window.ResearchMateConfig.apiBase;
 
 window.addEventListener("storage", event => {
     if (event.key === "rm_access_token" && !event.newValue) {
@@ -228,7 +228,7 @@ function getLinkedItem(note) {
 }
 
 function showError(message) {
-    alert(message || "Something went wrong. Please try again.");
+    ResearchMateUI.toast(message || "Please try again in a moment.", "error");
 }
 
 // =========================================
@@ -573,8 +573,10 @@ noteForm.addEventListener("submit", async event => {
         ? "Updating..."
         : "Saving...";
 
+    const wasEditing = editingNoteId !== null;
+
     try {
-        if (editingNoteId !== null) {
+        if (wasEditing) {
             await apiRequest(`notes/${editingNoteId}/`, {
                 method: "PATCH",
                 body: JSON.stringify(payload)
@@ -591,6 +593,12 @@ noteForm.addEventListener("submit", async event => {
         editingNoteId = null;
 
         await loadNotes();
+
+        ResearchMateUI.toast(
+            `"${payload.title}" ${wasEditing ? "was updated." : "is saved."}`,
+            "success",
+            wasEditing ? "Note updated" : "Note saved"
+        );
 
     } catch (error) {
         console.error("Note save error:", error);
@@ -615,9 +623,12 @@ async function deleteNote(id) {
 
     if (!note) return;
 
-    const confirmed = confirm(
-        `Are you sure you want to delete "${note.title}"?`
-    );
+    const confirmed = await ResearchMateUI.confirm({
+        title: "Delete this note?",
+        message: `"${note.title}" will be permanently removed.`,
+        confirmText: "Delete note",
+        tone: "danger"
+    });
 
     if (!confirmed) return;
 
@@ -627,6 +638,7 @@ async function deleteNote(id) {
         });
 
         await loadNotes();
+        ResearchMateUI.toast(`"${note.title}" was deleted.`, "success", "Note deleted");
 
     } catch (error) {
         console.error("Note delete error:", error);

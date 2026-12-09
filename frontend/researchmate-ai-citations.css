@@ -1,0 +1,33 @@
+/* ResearchMate Phase 4 — Citation & AI workspace refinement */
+:root{--rm-accent:#9b7bff;--rm-accent-2:#65d9e8;--rm-surface:rgba(255,255,255,.045);--rm-surface-strong:rgba(255,255,255,.075);--rm-line:rgba(160,155,205,.19);--rm-shadow:0 18px 50px rgba(8,10,24,.16)}
+html[data-theme="dark"],html[data-theme="hybrid"]{--rm-page:#0d111c;--rm-panel:#151b2a;--rm-text:#edf0fa;--rm-muted:#9ca7bd;--rm-input:#101625;--rm-line:rgba(177,169,224,.18)}
+html[data-theme="light"]{--rm-page:#f5f6fc;--rm-panel:#fff;--rm-text:#20243a;--rm-muted:#69728a;--rm-input:#f7f8fd;--rm-line:rgba(77,76,130,.14);--rm-shadow:0 16px 40px rgba(40,42,90,.07)}
+body:has(.citation-page),body:has(.ai-page){background:var(--rm-page)!important;color:var(--rm-text)!important}
+.citation-page,.ai-page{width:min(1440px,100%);margin-inline:auto;padding:clamp(18px,3vw,42px)!important;color:var(--rm-text)}
+.citation-page> .d-flex:first-child,.ai-page>header{padding:clamp(20px,3vw,34px);border:1px solid var(--rm-line);border-radius:24px;background:radial-gradient(circle at 90% 0%,rgba(151,119,255,.16),transparent 34%),linear-gradient(135deg,var(--rm-panel),var(--rm-surface));box-shadow:var(--rm-shadow);margin-bottom:26px!important}
+.citation-page> .d-flex:first-child p:first-child,.ai-page>header p:first-child{font-size:10px;letter-spacing:.2em;color:var(--rm-accent-2)!important}
+.citation-page h2,.ai-page h2{font-size:clamp(30px,4vw,46px);letter-spacing:-.045em;font-weight:750!important;color:var(--rm-text)!important}
+.citation-page .citation-card,.ai-page .ai-card{position:relative;overflow:hidden;background:var(--rm-panel)!important;color:var(--rm-text)!important;border:1px solid var(--rm-line)!important;border-radius:22px!important;padding:clamp(18px,2.4vw,28px)!important;box-shadow:var(--rm-shadow);transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+.citation-page .citation-card:hover,.ai-page .ai-card:hover{transform:translateY(-3px);border-color:rgba(155,123,255,.42)!important;box-shadow:0 22px 55px rgba(9,10,28,.2)}
+.citation-page h5,.ai-page h5,.ai-page h6{color:var(--rm-text)!important;letter-spacing:-.02em}
+.citation-page .form-label,.ai-page .form-label{color:var(--rm-text)!important;font-size:13px}
+.citation-page .form-control,.citation-page .form-select,.ai-page .form-control,.ai-page .form-select{background:var(--rm-input)!important;color:var(--rm-text)!important;border:1px solid var(--rm-line)!important;border-radius:12px!important;padding:12px 14px!important;box-shadow:none!important}
+.citation-page .form-control:focus,.citation-page .form-select:focus,.ai-page .form-control:focus,.ai-page .form-select:focus{border-color:var(--rm-accent)!important;box-shadow:0 0 0 3px rgba(155,123,255,.15)!important}
+.citation-page .form-control::placeholder,.ai-page .form-control::placeholder{color:var(--rm-muted)!important;opacity:.75}
+.citation-page .citation-output,.ai-page .ai-result{background:var(--rm-input)!important;color:var(--rm-text)!important;border:1px solid var(--rm-line)!important;border-radius:15px!important;padding:18px!important;line-height:1.75;min-height:100px}
+.citation-page .citation-history-item{border-color:var(--rm-line)!important;padding:18px 0}
+.citation-page .citation-muted,.ai-page .ai-muted,.citation-page .text-secondary,.ai-page .text-secondary{color:var(--rm-muted)!important}
+.ai-page .ai-icon{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,rgba(155,123,255,.22),rgba(101,217,232,.12));color:var(--rm-accent)!important;border:1px solid var(--rm-line);font-size:22px}
+.ai-page textarea{min-height:164px;line-height:1.65}
+.ai-page .keyword-chip{background:rgba(155,123,255,.12)!important;color:var(--rm-text)!important;border:1px solid rgba(155,123,255,.32)!important;padding:7px 12px}
+.ai-page .topic-item{background:var(--rm-surface)!important;border:1px solid var(--rm-line)!important;border-radius:14px!important;padding:16px!important}
+.ai-page .ai-status{background:rgba(101,217,232,.12);color:var(--rm-accent-2);border:1px solid rgba(101,217,232,.2);padding:6px 10px}
+.citation-page .btn-primary,.ai-page .btn-primary{background:linear-gradient(110deg,#7955df,#9b7bff)!important;border:0!important;color:white!important;border-radius:12px!important;padding:11px 17px!important;font-weight:650;box-shadow:0 8px 22px rgba(121,85,223,.2)}
+.citation-page .btn-outline-primary,.ai-page .btn-outline-primary{border-color:rgba(155,123,255,.5)!important;color:var(--rm-accent)!important;border-radius:11px!important}
+.citation-page .btn-outline-secondary,.ai-page .btn-outline-secondary{border-color:var(--rm-line)!important;color:var(--rm-text)!important;border-radius:11px!important}
+.citation-page .badge,.ai-page .badge{border-radius:999px;padding:7px 11px}
+.citation-page .row.g-4,.ai-page .row.g-4{--bs-gutter-y:1.35rem}
+.ai-page .alert{border-radius:14px;border:1px solid var(--rm-line);background:var(--rm-surface);color:var(--rm-text)}
+.citation-page .citation-history-item p{line-height:1.65;color:var(--rm-text)}
+@media(max-width:767px){.citation-page,.ai-page{padding:14px!important}.citation-page> .d-flex:first-child,.ai-page>header{border-radius:18px;padding:20px}.citation-page .citation-card,.ai-page .ai-card{border-radius:17px!important}.ai-page .ai-card{height:auto!important}}
+@media(prefers-reduced-motion:reduce){.citation-page .citation-card,.ai-page .ai-card{transition:none}.citation-page .citation-card:hover,.ai-page .ai-card:hover{transform:none}}

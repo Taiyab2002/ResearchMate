@@ -1,5 +1,5 @@
 
-const API_BASE = "http://127.0.0.1:8000/api/";
+const API_BASE = window.ResearchMateConfig.apiBase;
 
 // =====================================
 // Authentication
@@ -235,39 +235,60 @@ function getProgressFillClass(index) {
 // Dashboard Summary
 // =====================================
 
-function updateSummary(projects, papers) {
+function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+}
 
-    const activeProjects = projects.length;
-    const savedPapers = papers.length;
+function updateSummary(projects, papers, tasks, notes) {
 
-    document.getElementById("activeProjectsCount").textContent =
-        activeProjects;
+    const progressOf = project =>
+        Math.min(100, Math.max(0, Number(project.progress_percent) || 0));
 
-    document.getElementById("savedPapersCount").textContent =
-        savedPapers;
+    const activeProjects = projects.filter(project => progressOf(project) < 100).length;
 
-    let averageProgress = 0;
+    setText("activeProjectsCount", activeProjects);
+    setText("savedPapersCount", papers.length);
+
+    // Tasks and notes come from their own endpoints; show a dash if one failed.
+    if (tasks) {
+        const done = tasks.filter(task => task.status === "done").length;
+        setText("completedTasksCount", done);
+        setText("completedTasksNote", tasks.length
+            ? `${done} of ${tasks.length} task${tasks.length === 1 ? "" : "s"} done`
+            : "No tasks yet. Add some in Research Studio");
+    } else {
+        setText("completedTasksCount", "–");
+        setText("completedTasksNote", "Tasks are unavailable right now");
+    }
+    setText("notesCount", notes ? notes.length : "–");
+
+    let averageProgress = null;
 
     if (projects.length > 0) {
-
-        const totalProgress = projects.reduce((total, project) => {
-
-            const progress = Number(project.progress_percent) || 0;
-
-            return total + Math.min(100, Math.max(0, progress));
-
-        }, 0);
-
-        averageProgress = Math.round(
-            totalProgress / projects.length
+        const totalProgress = projects.reduce(
+            (total, project) => total + progressOf(project), 0
         );
+        averageProgress = Math.round(totalProgress / projects.length);
     }
 
-    document.getElementById("overallProgress").textContent =
-        `${averageProgress}%`;
+    setText("overallProgress",
+        averageProgress === null ? "–" : `${averageProgress}%`);
 
     document.getElementById("overallProgressBar").style.width =
-        `${averageProgress}%`;
+        `${averageProgress || 0}%`;
+
+    setText("progressBadge", projects.length
+        ? `${projects.length} project${projects.length === 1 ? "" : "s"}`
+        : "No projects yet");
+}
+
+
+function showDashboardOffline() {
+    ["activeProjectsCount", "savedPapersCount", "completedTasksCount", "notesCount", "overallProgress"]
+        .forEach(id => setText(id, "–"));
+    document.getElementById("overallProgressBar").style.width = "0%";
+    setText("progressBadge", "Offline");
 }
 
 
@@ -442,16 +463,24 @@ async function loadDashboard() {
 
         ]);
 
+        const [tasksResult, notesResult] = await Promise.allSettled([
+            apiRequest("tasks/"),
+            apiRequest("notes/")
+        ]);
+
         const projects = getList(projectsResponse);
         const papers = getList(papersResponse);
+        const tasks = tasksResult.status === "fulfilled" ? getList(tasksResult.value) : null;
+        const notes = notesResult.status === "fulfilled" ? getList(notesResult.value) : null;
 
-        updateSummary(projects, papers);
+        updateSummary(projects, papers, tasks, notes);
         renderProjects(projects);
         renderActivity(projects, papers);
 
     } catch (error) {
 
         console.error("Dashboard loading error:", error);
+        showDashboardOffline();
 
         if (
             error.message.includes("Session expired") ||
@@ -464,7 +493,7 @@ async function loadDashboard() {
             accessToken = null;
             refreshToken = null;
 
-            alert("Your session has expired. Please log in again.");
+            window.ResearchMateUI && ResearchMateUI.flash("Your session has expired. Please log in again.", "warning", "Signed out");
 
             window.location.replace("index.html");
 
@@ -548,6 +577,7 @@ if (logoutButton) {
             accessToken = null;
             refreshToken = null;
 
+            window.ResearchMateUI && ResearchMateUI.flash("You've been signed out. See you soon.", "info", "Logged out");
             window.location.replace("index.html");
         }
     });
@@ -593,7 +623,7 @@ async function initializeDashboard() {
         accessToken = null;
         refreshToken = null;
 
-        alert("Your session has expired. Please log in again.");
+        window.ResearchMateUI && ResearchMateUI.flash("Your session has expired. Please log in again.", "warning", "Signed out");
 
         window.location.replace("index.html");
     }

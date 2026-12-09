@@ -2,127 +2,68 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AI Research Tools | ResearchMate</title>
-
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="ui-feedback.css">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="theme-overrides.css">
-  <link rel="stylesheet" href="premium-polish.css">
-
-  <style>
-    .ai-page { padding: 28px; }
-
-    .ai-card {
-      background: var(--card-bg, #fff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: 14px;
-      padding: 22px;
-      height: 100%;
-    }
-
-    .ai-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      display: grid;
-      place-items: center;
-      background: #eef2ff;
-      color: #4338ca;
-      font-size: 23px;
-      margin-bottom: 16px;
-    }
-
-    .ai-page textarea {
-      min-height: 150px;
-      resize: vertical;
-    }
-
-    .ai-page .form-control,
-    .ai-page .form-select {
-      border-radius: 9px;
-      padding: 10px 12px;
-    }
-
-    .ai-result {
-      background: var(--input-bg, #f8fafc);
-      border: 1px solid var(--border-color, #e2e8f0);
-      border-radius: 10px;
-      padding: 16px;
-      min-height: 90px;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
-    .ai-muted {
-      font-size: 13px;
-      color: var(--muted-text, #64748b);
-    }
-
-    .keyword-chip {
-      display: inline-block;
-      border: 1px solid #818cf8;
-      background: #eef2ff;
-      color: #3730a3;
-      border-radius: 20px;
-      padding: 6px 12px;
-      margin: 4px;
-      font-size: 13px;
-    }
-
-    .topic-item {
-      border: 1px solid var(--border-color, #e2e8f0);
-      border-radius: 10px;
-      padding: 13px;
-      margin-bottom: 10px;
-    }
-
-    .ai-status {
-      font-size: 12px;
-      font-weight: 600;
-      display: inline-block;
-      padding: 4px 9px;
-      border-radius: 20px;
-      background: rgba(99, 102, 241, .12);
-      color: #818cf8;
-      margin-top: 8px;
-    }
-
-    .ai-page .btn:disabled {
-      opacity: .65;
-      cursor: wait;
-    }
-
-    @media (max-width: 768px) {
-      .ai-page { padding: 16px; }
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Research Tools | ResearchMate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="ui-feedback.css">
+    <link rel="stylesheet" href="design-system.css">
+    <link rel="stylesheet" href="design-system-pages.css">
+    <script src="theme.js"></script>
+    <script src="fx.js"></script>
+    <script src="api-config.js"></script>
 </head>
 
-<body>
+<body class="dashboard-body">
 
-<main class="container-fluid ai-page">
+<a class="skip-link" href="#main">Skip to content</a>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <a href="dashboard.html" class="sidebar-brand">
+                <span class="brand-icon" aria-hidden="true">R</span>
+                <span>ResearchMate</span>
+            </a>
+            <p class="sidebar-label">Workspace</p>
+            <nav class="sidebar-nav" aria-label="Main">
+                <a href="dashboard.html" class="nav-link">
+                    <span aria-hidden="true">▦</span> Dashboard
+                </a>
+                <a href="projects.html" class="nav-link">
+                    <span aria-hidden="true">▤</span> My Projects
+                </a>
+                <a href="papers.html" class="nav-link">
+                    <span aria-hidden="true">▧</span> Paper Library
+                </a>
+                <a href="notes.html" class="nav-link">
+                    <span aria-hidden="true">▣</span> Research Notes
+                </a>
+                <a href="citations.html" class="nav-link">
+                    <span aria-hidden="true">≡</span> Citations
+                </a>
+                <a href="ai-tools.html" class="nav-link active" aria-current="page">
+                    <span aria-hidden="true">✧</span> AI Research Tools
+                </a>
+                <a href="research-studio.html" class="nav-link">
+                    <span aria-hidden="true">✦</span> Research Studio
+                </a>
+            </nav>
+            <div class="sidebar-bottom">
+                <p>Let the machine read first.</p>
+                <small>Summaries, keywords and gaps in seconds.</small>
+            </div>
+        </aside>
+        <main class="dashboard-main ai-page" id="main">
 
-  <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-    <div>
-      <p class="text-primary fw-semibold mb-1">RESEARCHMATE</p>
-      <h2 class="fw-bold mb-1">AI Research Tools</h2>
-      <p class="text-secondary mb-0">
-        Explore, summarize, and organize your research.
-      </p>
-    </div>
+  <header class="dashboard-header">
+                <div>
+                    <h1>AI Research Tools</h1>
+                    <p class="dashboard-subtitle">Explore, summarize, and organize your research.</p>
+                </div>
+            </header>
 
-    <a href="dashboard.html" class="btn btn-outline-secondary">
-      ← Dashboard
-    </a>
-  </header>
-
-  <div class="alert alert-info" role="note">
-    <strong>Backend Connected:</strong>
-    These tools process your requests through the ResearchMate API.
-    Results may use AI or fallback analysis depending on server configuration.
+  <div class="alert alert-info" role="status" id="backendStatus">
+    <strong>Checking the backend…</strong>
   </div>
 
   <div id="authMessage" class="alert alert-warning d-none"></div>
@@ -140,6 +81,12 @@
         <p class="text-secondary small">
           Generate a summary from your research paper text.
         </p>
+
+        <div class="mb-3">
+          <label for="summaryPaper" class="form-label fw-semibold">Use a paper from your library <span class="muted">(optional)</span></label>
+          <select id="summaryPaper" class="form-select"><option value="">Loading your papers...</option></select>
+          <small class="form-help" id="summaryPaperHint"></small>
+        </div>
 
         <label for="summaryInput" class="form-label fw-semibold">
           Paper text
@@ -171,9 +118,14 @@
           <div class="d-flex justify-content-between align-items-center mb-2">
             <h6 class="fw-bold mb-0">Summary Result</h6>
 
-            <button id="copySummary" class="btn btn-sm btn-outline-primary" type="button">
-              Copy
-            </button>
+            <div class="d-flex gap-2">
+              <button id="saveSummaryNote" class="btn btn-sm btn-outline-secondary" type="button" disabled>
+                Save as note
+              </button>
+              <button id="copySummary" class="btn btn-sm btn-outline-primary" type="button">
+                Copy
+              </button>
+            </div>
           </div>
 
           <div id="summaryResult" class="ai-result" aria-live="polite">
@@ -198,6 +150,12 @@
         <p class="text-secondary small">
           Identify meaningful keywords from your research paper.
         </p>
+
+                <div class="mb-3">
+          <label for="keywordPaper" class="form-label fw-semibold">Use a paper from your library <span class="muted">(optional)</span></label>
+          <select id="keywordPaper" class="form-select"><option value="">Loading your papers...</option></select>
+          <small class="form-help" id="keywordPaperHint"></small>
+        </div>
 
         <label for="keywordInput" class="form-label fw-semibold">
           Paper text
@@ -380,11 +338,12 @@
 
   </div>
 </main>
+    </div>
 
 <script>
   const $ = id => document.getElementById(id);
 
-  const API_BASE = "http://127.0.0.1:8000/api/";
+  const API_BASE = window.ResearchMateConfig.apiBase;
 
   // Authentication and API requests
 
@@ -422,25 +381,28 @@
     return data.access;
   }
 
-  async function apiRequest(endpoint, payload, retry = true) {
+  async function apiRequest(endpoint, payload, retry = true, method = "POST") {
     const token = getAccessToken();
 
     if (!token) {
       throw new Error("You are not logged in. Please log in first.");
     }
 
-    const response = await fetch(API_BASE + endpoint, {
-      method: "POST",
+    const options = {
+      method,
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer " + token
-      },
-      body: JSON.stringify(payload)
-    });
+      }
+    };
+
+    if (method !== "GET") options.body = JSON.stringify(payload);
+
+    const response = await fetch(API_BASE + endpoint, options);
 
     if (response.status === 401 && retry) {
       await refreshAccessToken();
-      return apiRequest(endpoint, payload, false);
+      return apiRequest(endpoint, payload, false, method);
     }
 
     const data = await response.json().catch(() => ({}));
@@ -486,6 +448,7 @@
 
   function displayError(messageElement, error) {
     messageElement.textContent = error.message || "An unexpected error occurred.";
+    ResearchMateUI.toast(error.message || "An unexpected error occurred.", "error", "That didn't work");
   }
 
   function copyText(text, messageElement) {
@@ -532,8 +495,7 @@
     const button = $("summarizeBtn");
 
     if (!text) {
-      result.textContent = "Please enter paper text first.";
-      message.textContent = "";
+      ResearchMateUI.toast("Paste some paper text first, or pick a paper from your library.", "warning", "Nothing to analyze");
       return;
     }
 
@@ -549,6 +511,8 @@
       });
 
       result.textContent = data.summary || "No summary was returned.";
+      window.lastSummary = data.summary || "";
+      $("saveSummaryNote").disabled = !window.lastSummary;
       message.textContent = data.notice || "";
       setStatus("summaryStatus", data.method);
 
@@ -573,8 +537,7 @@
     const button = $("extractBtn");
 
     if (!text) {
-      result.textContent = "Please enter paper text first.";
-      message.textContent = "";
+      ResearchMateUI.toast("Paste some paper text first, or pick a paper from your library.", "warning", "Nothing to analyze");
       return;
     }
 
@@ -642,10 +605,10 @@
     const field = $("topicField").value;
     const result = $("topicResult");
     const message = $("topicMessage");
-    const button = event.submitter;
+    const button = event.submitter || event.target.querySelector("button[type=\"submit\"], button");
 
     if (!topic) {
-      result.textContent = "Please enter a research topic.";
+      ResearchMateUI.toast("Type the topic you want to explore first.", "warning", "Topic needed");
       return;
     }
 
@@ -745,10 +708,10 @@
     const context = $("gapContext").value.trim();
     const result = $("gapResult");
     const message = $("gapMessage");
-    const button = event.submitter;
+    const button = event.submitter || event.target.querySelector("button[type=\"submit\"], button");
 
     if (!topic) {
-      result.textContent = "Please enter a research topic.";
+      ResearchMateUI.toast("Type the topic you want to explore first.", "warning", "Topic needed");
       return;
     }
 
@@ -817,9 +780,113 @@
   }
 
 </script>
-
-<script src="theme.js"></script>
 <script src="ui-feedback.js"></script>
+<script>
+(async () => {
+  const box = document.getElementById("backendStatus");
+  if (!box) return;
+  const set = (title, text, warn) => {
+    box.className = "alert " + (warn ? "alert-warning" : "alert-info");
+    box.innerHTML = "<strong></strong> <span></span>";
+    box.firstElementChild.textContent = title;
+    box.lastElementChild.textContent = text;
+  };
+  try {
+    const token = localStorage.getItem("rm_access_token");
+    const r = await fetch(window.ResearchMateConfig.apiBase + "health/", token ? { headers: { Authorization: "Bearer " + token } } : {});
+    if (!r.ok) throw new Error("status " + r.status);
+    const data = await r.json();
+    data.ai_configured
+      ? set("Backend connected.", "An AI model is configured, so these tools can use it.", false)
+      : set("Backend connected.", "No AI model is configured on the server, so results come from the built-in analysis.", false);
+  } catch (e) {
+    set("Cannot reach the backend.", "Start the Django server (python manage.py runserver 127.0.0.1:8000) and refresh.", true);
+  }
+})();
+</script>
+<script>
+(async function libraryTools() {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  let papers = [];
 
+  try {
+    const data = await apiRequest("papers/", null, true, "GET");
+    papers = Array.isArray(data) ? data : (data.results || []);
+  } catch (error) {
+    ["summaryPaper", "keywordPaper"].forEach(id => {
+      $(id).innerHTML = '<option value="">Your library is unavailable</option>';
+      $(id).disabled = true;
+    });
+    return;
+  }
+
+  ["summaryPaper", "keywordPaper"].forEach(id => {
+    const select = $(id);
+    select.innerHTML = papers.length
+      ? '<option value="">Choose a paper</option>'
+      : '<option value="">Your library is empty</option>';
+    select.disabled = papers.length === 0;
+    papers.forEach(paper => {
+      const option = document.createElement("option");
+      option.value = paper.id;
+      option.textContent = paper.title + (paper.has_pdf ? "" : " (no PDF text)");
+      select.appendChild(option);
+    });
+    $(id + "Hint").textContent = papers.length
+      ? "Its text is read from the PDF you uploaded. You can edit it before running the tool."
+      : "Add a paper in Paper Library to use it here.";
+  });
+
+  async function fillFrom(selectId, textareaId) {
+    const select = $(selectId), hint = $(selectId + "Hint");
+    if (!select.value) return;
+    hint.textContent = "Loading the paper text...";
+    try {
+      const data = await apiRequest(`papers/${select.value}/text/`, null, true, "GET");
+      if (!data.has_text) {
+        hint.textContent = "This paper has no readable PDF text. Paste the text instead, or upload its PDF in Paper Library.";
+        ResearchMateUI.toast("That paper has no PDF text to read yet.", "warning", "No text found");
+        return;
+      }
+      $(textareaId).value = data.text;
+      hint.textContent = data.truncated
+        ? `Loaded the first ${data.text.length.toLocaleString()} of ${data.characters.toLocaleString()} characters.`
+        : `Loaded ${data.characters.toLocaleString()} characters from the PDF.`;
+    } catch (error) {
+      hint.textContent = "";
+      ResearchMateUI.toast(error.message, "error", "Couldn't load the paper text");
+    }
+  }
+
+  $("summaryPaper").addEventListener("change", () => fillFrom("summaryPaper", "summaryInput"));
+  $("keywordPaper").addEventListener("change", () => fillFrom("keywordPaper", "keywordInput"));
+
+  $("saveSummaryNote").addEventListener("click", async () => {
+    const summary = (window.lastSummary || "").trim();
+    if (!summary) return;
+    const paperId = $("summaryPaper").value;
+    const paper = papers.find(item => String(item.id) === paperId);
+    const title = "Summary: " + (paper ? paper.title : summary.split(/\s+/).slice(0, 8).join(" ")).slice(0, 200);
+    const button = $("saveSummaryNote");
+    button.disabled = true;
+    try {
+      await apiRequest("notes/", {
+        title,
+        content: summary,
+        note_type: paper ? "paper" : "general",
+        paper: paper ? paper.id : null,
+        project: null
+      });
+      ResearchMateUI.toast("Find it in Research Notes.", "success", "Summary saved as a note");
+    } catch (error) {
+      button.disabled = false;
+      ResearchMateUI.toast(error.message, "error", "Couldn't save the note");
+    }
+  });
+})();
+</script>
+<script src="user-chip.js"></script>
+<script src="app-shell.js"></script>
 </body>
 </html>

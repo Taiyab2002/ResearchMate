@@ -1,275 +1,22 @@
-
+﻿
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Dashboard | ResearchMate</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-
-    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="ui-feedback.css">
-    <link rel="stylesheet" href="premium-polish.css">
-
-    <style>
-        /* =========================================
-           DASHBOARD PROFILE DROPDOWN
-        ========================================= */
-
-        .dashboard-header {
-            position: relative;
-            z-index: 30;
-            overflow: visible !important;
-        }
-
-        .profile-menu-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-            z-index: 10001;
-        }
-
-        .profile-trigger {
-            display: flex;
-            align-items: center;
-            gap: 9px;
-            padding: 5px 10px 5px 5px;
-            border: 1px solid var(--border-color, rgba(128,128,128,0.25));
-            border-radius: 50px;
-            background: var(--card-bg, transparent);
-            color: inherit;
-            cursor: pointer;
-            transition: all 0.25s ease;
-        }
-
-        .profile-trigger:hover,
-        .profile-trigger[aria-expanded="true"] {
-            transform: translateY(-2px);
-            border-color: var(--accent-color, #7c6cff);
-            box-shadow: 0 5px 18px rgba(100, 100, 200, 0.15);
-        }
-
-        .profile-avatar {
-            width: 38px;
-            height: 38px;
-            min-width: 38px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: linear-gradient(135deg, #6558e8, #9c6cff);
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-            overflow: hidden;
-        }
-
-        .profile-avatar img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            border-radius: 50%;
-        }
-
-        .profile-trigger-info {
-            text-align: left;
-            line-height: 1.25;
-        }
-
-        .profile-trigger-info strong {
-            display: block;
-            font-size: 13px;
-            font-weight: 650;
-        }
-
-        .profile-trigger-info small {
-            display: block;
-            font-size: 11px;
-            opacity: 0.65;
-        }
-
-        .profile-chevron {
-            font-size: 11px;
-            opacity: 0.65;
-            margin-left: 3px;
-        }
-
-        /* Dropdown base */
-
-        .profile-dropdown {
-            position: absolute;
-            top: calc(100% + 12px);
-            right: 0;
-            width: 260px;
-            z-index: 10002;
-            padding: 8px;
-
-            border: 1px solid #34415f;
-            border-radius: 14px;
-
-            /* Solid background: no transparency */
-            background-color: #111a2e !important;
-            color: #edf2ff !important;
-
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
-
-            transform: translateY(-8px);
-
-            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45);
-
-            transition:
-                opacity 0.2s ease,
-                transform 0.2s ease,
-                visibility 0.2s ease;
-        }
-
-        .profile-dropdown.show {
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-            transform: translateY(0);
-        }
-
-        /* Dark Futuristic */
-
-        html[data-theme="dark"] .profile-dropdown {
-            background-color: #111a2e !important;
-            color: #edf2ff !important;
-            border-color: #34415f;
-        }
-
-        /* Hybrid */
-
-        html[data-theme="hybrid"] .profile-dropdown {
-            background-color: #151d32 !important;
-            color: #edf2ff !important;
-            border-color: #384566;
-        }
-
-        /* Light Premium */
-
-        html[data-theme="light"] .profile-dropdown {
-            background-color: #ffffff !important;
-            color: #20283a !important;
-            border-color: #e0e5ef;
-            box-shadow: 0 16px 45px rgba(30, 40, 70, 0.16);
-        }
-
-        .profile-dropdown-header {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            padding: 12px 10px;
-        }
-
-        .profile-dropdown-header .profile-avatar {
-            width: 42px;
-            height: 42px;
-            min-width: 42px;
-        }
-
-        .profile-user-details {
-            min-width: 0;
-        }
-
-        .profile-user-details strong {
-            display: block;
-            font-size: 13px;
-            font-weight: 650;
-            color: inherit;
-            overflow-wrap: anywhere;
-        }
-
-        .profile-user-details small {
-            display: block;
-            font-size: 11px;
-            opacity: 0.7;
-            color: inherit;
-            overflow-wrap: anywhere;
-            margin-top: 3px;
-        }
-
-        .profile-dropdown-divider {
-            height: 1px;
-            background: rgba(150, 165, 195, 0.22);
-            margin: 5px 2px;
-        }
-
-        .profile-dropdown-item {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            width: 100%;
-            padding: 11px 10px;
-            border-radius: 8px;
-
-            color: inherit !important;
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 500;
-
-            background: transparent;
-            border: none;
-            text-align: left;
-
-            transition: background 0.2s ease;
-        }
-
-        .profile-dropdown-item:hover {
-            background: rgba(130, 150, 190, 0.15);
-            color: inherit !important;
-        }
-
-        .profile-dropdown-item .menu-icon {
-            width: 19px;
-            text-align: center;
-            font-size: 15px;
-        }
-
-        .profile-dropdown-item.signout {
-            color: #ff7777 !important;
-        }
-
-        .profile-dropdown-item.signout:hover {
-            background: rgba(224, 82, 82, 0.12);
-            color: #ff7777 !important;
-        }
-
-        /* Light theme dropdown item styling */
-
-        html[data-theme="light"] .profile-dropdown-divider {
-            background: rgba(40, 50, 75, 0.12);
-        }
-
-        html[data-theme="light"] .profile-dropdown-item:hover {
-            background: rgba(70, 85, 120, 0.08);
-        }
-
-        @media (max-width: 576px) {
-            .profile-trigger-info {
-                display: none;
-            }
-
-            .profile-trigger {
-                padding: 4px;
-            }
-
-            .profile-dropdown {
-                width: 245px;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="design-system.css">
+    <script src="theme.js"></script>
+    <script src="fx.js"></script>
+    <script src="api-config.js"></script>
+    <script src="user-chip.js"></script>
 </head>
 
 <body class="dashboard-body">
+<a class="skip-link" href="#main">Skip to content</a>
 
 <div class="dashboard-layout">
 
@@ -277,40 +24,40 @@
     <aside class="sidebar">
 
         <a href="dashboard.html" class="sidebar-brand">
-            <span class="brand-icon">R</span>
+            <span class="brand-icon" aria-hidden="true">R</span>
             <span>ResearchMate</span>
         </a>
 
-        <p class="sidebar-label">WORKSPACE</p>
+        <p class="sidebar-label">Workspace</p>
 
         <nav class="sidebar-nav">
 
-            <a href="dashboard.html" class="nav-link active">
-                <span>▦</span> Dashboard
+            <a href="dashboard.html" class="nav-link active" aria-current="page">
+                <span>â–¦</span> Dashboard
             </a>
 
             <a href="projects.html" class="nav-link">
-                <span>▤</span> My Projects
+                <span>â–¤</span> My Projects
             </a>
 
             <a href="papers.html" class="nav-link">
-                <span>▧</span> Paper Library
+                <span>â–§</span> Paper Library
             </a>
 
             <a href="notes.html" class="nav-link">
-                <span>▣</span> Research Notes
+                <span>â–£</span> Research Notes
             </a>
 
             <a href="citations.html" class="nav-link">
-                <span>≡</span> Citations
+                <span>â‰¡</span> Citations
             </a>
 
             <a href="ai-tools.html" class="nav-link">
-                <span>✧</span> AI Research Tools
+                <span>âœ§</span> AI Research Tools
             </a>
 
             <a href="research-studio.html" class="nav-link">
-                <span>✦</span> Research Studio
+                <span>âœ¦</span> Research Studio
             </a>
 
         </nav>
@@ -324,17 +71,17 @@
 
 
     <!-- Main Content -->
-    <main class="dashboard-main">
+    <main class="dashboard-main" id="main">
 
         <header class="dashboard-header">
 
             <div>
-                <p class="eyebrow">YOUR WORKSPACE</p>
 
-                <h1>Research Dashboard</h1>
+
+                <h1>Your <span class="mark">research</span>, in one place</h1>
 
                 <p class="dashboard-subtitle">
-                    Keep your research organized and moving forward.
+                    Pick up where you left off: projects, papers and the notes that connect them.
                 </p>
             </div>
 
@@ -359,7 +106,7 @@
                         <small>ResearchMate User</small>
                     </span>
 
-                    <span class="profile-chevron">▼</span>
+                    <span class="profile-chevron" aria-hidden="true">â–¼</span>
 
                 </button>
 
@@ -400,7 +147,7 @@
                         class="profile-dropdown-item"
                         role="menuitem"
                     >
-                        <span class="menu-icon">♙</span>
+                        <span class="menu-icon">â™™</span>
                         <span>My Profile</span>
                     </a>
 
@@ -414,7 +161,7 @@
                         id="logoutButton"
                         role="menuitem"
                     >
-                        <span class="menu-icon">↪</span>
+                        <span class="menu-icon">â†ª</span>
                         <span>Sign Out</span>
                     </a>
 
@@ -429,31 +176,31 @@
         <section class="stats-grid">
 
             <article class="stat-card">
-                <div class="stat-icon blue">▦</div>
+                <div class="stat-icon blue">â–¦</div>
                 <p>Active Projects</p>
-                <h2 id="activeProjectsCount">0</h2>
-                <small>Research projects in your workspace</small>
+                <h2 id="activeProjectsCount">â€“</h2>
+                <small>Projects not yet completed</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon purple">▤</div>
+                <div class="stat-icon purple">â–¤</div>
                 <p>Saved Papers</p>
-                <h2 id="savedPapersCount">0</h2>
+                <h2 id="savedPapersCount">â€“</h2>
                 <small>Academic papers in your library</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon green">✓</div>
+                <div class="stat-icon green">âœ“</div>
                 <p>Completed Tasks</p>
-                <h2>—</h2>
-                <small>Task tracking integration pending</small>
+                <h2 id="completedTasksCount">â€“</h2>
+                <small id="completedTasksNote">Done in Research Studio</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon orange">✧</div>
-                <p>AI Analyses</p>
-                <h2>—</h2>
-                <small>AI activity integration pending</small>
+                <div class="stat-icon orange">âœ§</div>
+                <p>Research Notes</p>
+                <h2 id="notesCount">â€“</h2>
+                <small>Notes in your workspace</small>
             </article>
 
         </section>
@@ -516,9 +263,7 @@
                     <p>A quick overview of your research journey.</p>
                 </div>
 
-                <span class="demo-badge" id="progressBadge">
-                    LIVE DATA
-                </span>
+                <span class="demo-badge" id="progressBadge">Loading</span>
 
             </div>
 
@@ -530,7 +275,7 @@
                     <p>Across your research projects</p>
                 </div>
 
-                <strong id="overallProgress">0%</strong>
+                <strong id="overallProgress">â€“</strong>
 
             </div>
 
@@ -549,7 +294,7 @@
 
 
         <footer class="dashboard-footer">
-            ResearchMate · AI-assisted research, organized your way.
+            ResearchMate Â· AI-assisted research, organized your way.
         </footer>
 
     </main>
@@ -558,7 +303,6 @@
 
 
 <!-- Existing Scripts -->
-<script src="theme.js"></script>
 <script src="ui-feedback.js"></script>
 <script src="dashboard.js"></script>
 
@@ -630,121 +374,56 @@
        LOAD USER PROFILE FROM BACKEND
     ========================================= */
 
+    /* Header name, email and picture come from the profile API, so edits made on the
+       Profile page show up here as soon as they are saved. */
+    function showHeaderProfile(profile) {
+
+        const displayName = profile.full_name || profile.username || "My Account";
+
+        document.getElementById("headerUsername").textContent = displayName;
+        document.getElementById("dropdownUsername").textContent = displayName;
+        document.getElementById("dropdownEmail").textContent =
+            profile.email || "ResearchMate User";
+
+        ["headerAvatar", "dropdownAvatar"].forEach(id => {
+            window.ResearchMateAvatar.apply(document.getElementById(id), profile);
+        });
+    }
+
     async function loadDashboardProfile() {
 
-        const accessToken =
-            localStorage.getItem("rm_access_token");
+        const accessToken = localStorage.getItem("rm_access_token");
 
-        if (!accessToken) {
-            return;
-        }
+        if (!accessToken) return;
 
         try {
 
             const response = await fetch(
-                "http://127.0.0.1:8000/api/profile/",
-                {
-                    method: "GET",
-
-                    headers: {
-                        "Authorization": `Bearer ${accessToken}`
-                    }
-                }
+                `${window.ResearchMateConfig.apiBase}profile/`,
+                { headers: { "Authorization": `Bearer ${accessToken}` } }
             );
 
-            if (!response.ok) {
-                throw new Error("Unable to load profile.");
-            }
+            if (!response.ok) throw new Error("Unable to load profile.");
 
-            const user = await response.json();
-
-            const username =
-                user.username ||
-                [user.first_name, user.last_name]
-                    .filter(Boolean)
-                    .join(" ") ||
-                "My Account";
-
-            const email =
-                user.email || "ResearchMate User";
-
-
-            const initials = username
-                .trim()
-                .split(/\s+/)
-                .map(part => part.charAt(0))
-                .slice(0, 2)
-                .join("")
-                .toUpperCase() || "U";
-
-
-            document.getElementById("headerUsername").textContent =
-                username;
-
-            document.getElementById("dropdownUsername").textContent =
-                username;
-
-            document.getElementById("dropdownEmail").textContent =
-                email;
-
-            document.getElementById("headerAvatar").textContent =
-                initials;
-
-            document.getElementById("dropdownAvatar").textContent =
-                initials;
-
-
-            /* Optional profile picture support */
-
-            const imageURL =
-                user.profile_picture || user.avatar || null;
-
-            if (imageURL) {
-
-                ["headerAvatar", "dropdownAvatar"].forEach(id => {
-
-                    const avatar = document.getElementById(id);
-
-                    const image = document.createElement("img");
-
-                    image.src = imageURL;
-                    image.alt = "Profile picture";
-
-                    image.onerror = function () {
-                        this.remove();
-                        avatar.textContent = initials;
-                    };
-
-                    avatar.textContent = "";
-                    avatar.appendChild(image);
-
-                });
-
-            }
+            showHeaderProfile(await response.json());
 
         } catch (error) {
 
-            console.error(
-                "Dashboard profile loading error:",
-                error
-            );
+            console.error("Dashboard profile loading error:", error);
 
-            document.getElementById("headerUsername").textContent =
-                "My Account";
-
-            document.getElementById("dropdownUsername").textContent =
-                "My Account";
-
-            document.getElementById("dropdownEmail").textContent =
-                "ResearchMate User";
-
+            document.getElementById("headerUsername").textContent = "My Account";
+            document.getElementById("dropdownUsername").textContent = "My Account";
+            document.getElementById("dropdownEmail").textContent = "ResearchMate User";
         }
-
     }
 
-    loadDashboardProfile();
+    window.addEventListener("rm:profile", event => showHeaderProfile(event.detail));
+
+    document.addEventListener("DOMContentLoaded", loadDashboardProfile);
 
 </script>
 
+
+<script src="app-shell.js"></script>
 </body>
 </html>

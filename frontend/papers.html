@@ -5,64 +5,60 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Paper Library | ResearchMate</title>
-
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-    >
-    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="ui-feedback.css">
-    <link rel="stylesheet" href="premium-polish.css">
+    <link rel="stylesheet" href="design-system.css">
+    <link rel="stylesheet" href="design-system-pages.css">
+    <script src="theme.js"></script>
+    <script src="fx.js"></script>
+    <script src="api-config.js"></script>
 </head>
 
-<body class="dashboard-body">
+<body class="dashboard-body rm-library-page">
 <div class="dashboard-layout">
 
     <!-- Sidebar -->
     <aside class="sidebar">
-        <a href="dashboard.html" class="sidebar-brand">
-            <span class="brand-icon">R</span>
-            <span>ResearchMate</span>
-        </a>
-
-        <p class="sidebar-label">WORKSPACE</p>
-
-        <nav class="sidebar-nav">
-            <a href="dashboard.html" class="nav-link">
-                <span>▦</span> Dashboard
+            <a href="dashboard.html" class="sidebar-brand">
+                <span class="brand-icon" aria-hidden="true">R</span>
+                <span>ResearchMate</span>
             </a>
-            <a href="projects.html" class="nav-link">
-                <span>▤</span> My Projects
-            </a>
-            <a href="papers.html" class="nav-link active">
-                <span>▧</span> Paper Library
-            </a>
-            <a href="notes.html" class="nav-link">
-                <span>▣</span> Research Notes
-            </a>
-            <a href="citations.html" class="nav-link">
-                <span>≡</span> Citations
-            </a>
-            <a href="ai-tools.html" class="nav-link">
-                <span>✧</span> AI Research Tools
-            </a>
-            <a href="research-studio.html" class="nav-link">
-                <span>✦</span> Research Studio
-            </a>
-        </nav>
-
-        <div class="sidebar-bottom">
-            <p>Organize your ideas.</p>
-            <small>Build better research with ResearchMate.</small>
-        </div>
-    </aside>
+            <p class="sidebar-label">Workspace</p>
+            <nav class="sidebar-nav" aria-label="Main">
+                <a href="dashboard.html" class="nav-link">
+                    <span aria-hidden="true">▦</span> Dashboard
+                </a>
+                <a href="projects.html" class="nav-link">
+                    <span aria-hidden="true">▤</span> My Projects
+                </a>
+                <a href="papers.html" class="nav-link active" aria-current="page">
+                    <span aria-hidden="true">▧</span> Paper Library
+                </a>
+                <a href="notes.html" class="nav-link">
+                    <span aria-hidden="true">▣</span> Research Notes
+                </a>
+                <a href="citations.html" class="nav-link">
+                    <span aria-hidden="true">≡</span> Citations
+                </a>
+                <a href="ai-tools.html" class="nav-link">
+                    <span aria-hidden="true">✧</span> AI Research Tools
+                </a>
+                <a href="research-studio.html" class="nav-link">
+                    <span aria-hidden="true">✦</span> Research Studio
+                </a>
+            </nav>
+            <div class="sidebar-bottom">
+                <p>Organize your ideas.</p>
+                <small>Build better research with ResearchMate.</small>
+            </div>
+        </aside>
 
     <!-- Main content -->
-    <main class="dashboard-main">
+    <main class="dashboard-main" id="main">
 
         <header class="dashboard-header">
             <div>
-                <p class="eyebrow">YOUR KNOWLEDGE HUB</p>
                 <h1>Paper Library</h1>
                 <p class="dashboard-subtitle">
                     Find, organize, and manage your research papers.
@@ -80,21 +76,21 @@
             <article class="stat-card">
                 <div class="stat-icon blue">▤</div>
                 <p>Total Papers</p>
-                <h2 id="totalPapers">4</h2>
+                <h2 id="totalPapers">–</h2>
                 <small>Papers in your library</small>
             </article>
 
             <article class="stat-card">
                 <div class="stat-icon purple">★</div>
                 <p>Bookmarked</p>
-                <h2 id="bookmarkedPapers">2</h2>
+                <h2 id="bookmarkedPapers">–</h2>
                 <small>Your saved favorites</small>
             </article>
 
             <article class="stat-card">
                 <div class="stat-icon green">PDF</div>
                 <p>PDF Attached</p>
-                <h2 id="pdfPapers">2</h2>
+                <h2 id="pdfPapers">–</h2>
                 <small>Papers with a selected PDF</small>
             </article>
         </section>
@@ -120,7 +116,7 @@
 
         <div class="paper-results-header">
             <h2>Research Papers</h2>
-            <span id="paperResultCount">4 papers</span>
+            <span id="paperResultCount"></span>
         </div>
 
         <!-- Papers are inserted here by JavaScript -->
@@ -132,122 +128,102 @@
 
         <!-- Add paper modal -->
         <div class="paper-modal" id="uploadModal" hidden>
-            <section class="paper-modal-card"
-                role="dialog" aria-modal="true"
-                aria-labelledby="uploadModalTitle">
-
+            <section class="paper-modal-card" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
                 <div class="section-heading">
                     <div>
-                        <h2 id="uploadModalTitle">Add Research Paper</h2>
-                        <p>Add paper details to your library.</p>
+                        <h2 id="uploadModalTitle">Add a paper</h2>
+                        <p>Upload the PDF. ResearchMate reads it and fills in the details for you.</p>
                     </div>
-                    <button type="button" class="modal-close"
-                        id="closeUploadModal" aria-label="Close">×</button>
+                    <button type="button" class="modal-close" id="closeUploadModal" aria-label="Close">×</button>
                 </div>
 
                 <form id="paperForm">
                     <div class="mb-3">
-                        <label class="form-label" for="paperTitle">
-                            Paper Title *
-                        </label>
-                        <input class="form-control" id="paperTitle"
-                            maxlength="250" required
-                            placeholder="Enter the research paper title">
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label" for="paperAuthors">
-                            Author(s) *
-                        </label>
-                        <input class="form-control" id="paperAuthors"
-                            maxlength="250" required
-                            placeholder="e.g. Rahman, T. and Ahmed, S.">
-                    </div>
-
-                    <div class="paper-form-row">
-                        <div class="mb-3">
-                            <label class="form-label" for="paperYear">
-                                Publication Year *
-                            </label>
-                            <input class="form-control" type="number"
-                                id="paperYear" min="1900"
-                                required placeholder="e.g. 2025">
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label" for="paperJournal">
-                                Journal / Conference
-                            </label>
-                            <input class="form-control" id="paperJournal"
-                                maxlength="200"
-                                placeholder="Publication name">
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label" for="paperKeywords">
-                            Keywords
-                        </label>
-                        <input class="form-control" id="paperKeywords"
-                            placeholder="AI, machine learning, education">
-                        <small class="form-help">
-                            Separate keywords with commas.
-                        </small>
-                    </div>
-
-                    <!-- Project Selection: Backend Integration -->
-                    <div class="mb-3">
-                        <label class="form-label" for="paperProject">
-                            Link to Research Project *
-                        </label>
+                        <label class="form-label" for="paperProject">Research project</label>
                         <select class="form-control" id="paperProject" required>
                             <option value="">Loading projects...</option>
                         </select>
-                    </div>
-
-                    <div class="mb-4">
-                        <label class="form-label" for="paperFile">
-                            Research Paper PDF (optional)
-                        </label>
-                        <input class="form-control" type="file"
-                            id="paperFile" accept=".pdf,application/pdf">
-                        <small class="form-help">
-                            PDF selection is currently for reference only.
-                            The current backend does not support PDF uploads.
+                        <small class="form-help" id="paperProjectHelp" hidden>
+                            You need a project first. <a class="text-link" href="projects.html">Create one</a>, then come back.
                         </small>
                     </div>
 
+                    <label class="dropzone" id="paperDropzone" for="paperFile">
+                        <span class="dropzone-icon" aria-hidden="true">⇪</span>
+                        <strong id="dropzoneTitle">Drop a PDF here, or click to choose</strong>
+                        <small id="dropzoneHint">PDF only, up to 20 MB</small>
+                        <input type="file" id="paperFile" accept=".pdf,application/pdf" required>
+                    </label>
+
+                    <div class="scan-progress" id="scanProgress" hidden role="status" aria-live="polite">
+                        <div class="scan-bar"><span></span></div>
+                        <p><strong>Scanning your paper.</strong> Reading the text and working out its title, authors, year and keywords.</p>
+                    </div>
+
+                    <div class="scan-error" id="scanError" hidden role="alert"></div>
+
                     <div class="modal-actions">
-                        <button type="button" class="btn cancel-btn"
-                            id="cancelUpload">Cancel</button>
-                        <button type="submit" class="btn login-btn">
-                            Add Paper
-                        </button>
+                        <button type="button" class="btn cancel-btn" id="cancelUpload">Cancel</button>
+                        <button type="submit" class="btn login-btn" id="scanSubmit">Scan and add paper</button>
                     </div>
                 </form>
+
+                <div class="scan-result" id="scanResult" hidden>
+                    <p class="eyebrow">Paper added</p>
+                    <h3 id="scanResultTitle"></h3>
+                    <p class="scan-result-meta" id="scanResultMeta"></p>
+                    <div class="scan-chips" id="scanResultChips"></div>
+                    <p class="scan-result-note" id="scanResultNote"></p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn cancel-btn" id="scanAddAnother">Add another</button>
+                        <button type="button" class="btn login-btn" id="scanOpenPaper">Open paper</button>
+                    </div>
+                </div>
             </section>
         </div>
 
         <!-- Paper details modal -->
         <div class="paper-modal" id="paperDetailsModal" hidden>
-            <section class="paper-modal-card"
-                role="dialog" aria-modal="true"
-                aria-labelledby="paperDetailsTitle">
-
+            <section class="paper-modal-card wide" role="dialog" aria-modal="true" aria-labelledby="paperDetailsTitle">
                 <div class="section-heading">
                     <div>
-                        <p class="eyebrow">PAPER DETAILS</p>
-                        <h2 id="paperDetailsTitle">Paper Title</h2>
+                        <p class="eyebrow" id="paperDetailsBadge">Paper details</p>
+                        <h2 id="paperDetailsTitle">Paper</h2>
                     </div>
-                    <button type="button" class="modal-close"
-                        id="closePaperDetails" aria-label="Close">×</button>
+                    <button type="button" class="modal-close" id="closePaperDetails" aria-label="Close">×</button>
                 </div>
-
                 <div id="paperDetailsContent"></div>
-
-                <div class="modal-actions">
-                    <button type="button" class="btn cancel-btn"
-                        id="closePaperDetailsButton">Close</button>
+                <form id="paperEditForm" hidden>
+                    <div class="mb-3"><label class="form-label" for="editTitle">Title</label>
+                        <input class="form-control" id="editTitle" maxlength="255" required></div>
+                    <div class="mb-3"><label class="form-label" for="editAuthors">Authors</label>
+                        <input class="form-control" id="editAuthors" maxlength="255"></div>
+                    <div class="paper-form-row">
+                        <div class="mb-3"><label class="form-label" for="editYear">Year</label>
+                            <input class="form-control" type="number" id="editYear" min="1900" max="2100"></div>
+                        <div class="mb-3"><label class="form-label" for="editJournal">Journal / conference</label>
+                            <input class="form-control" id="editJournal" maxlength="255"></div>
+                    </div>
+                    <div class="paper-form-row">
+                        <div class="mb-3"><label class="form-label" for="editDoi">DOI</label>
+                            <input class="form-control" id="editDoi" maxlength="255"></div>
+                        <div class="mb-3"><label class="form-label" for="editKeywords">Keywords</label>
+                            <input class="form-control" id="editKeywords" maxlength="255" placeholder="comma, separated"></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label" for="editAbstract">Abstract</label>
+                        <textarea class="form-control" id="editAbstract" rows="5"></textarea></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn cancel-btn" id="cancelEdit">Cancel</button>
+                        <button type="submit" class="btn login-btn">Save changes</button>
+                    </div>
+                </form>
+                <div class="modal-actions details-actions" id="paperDetailsActions">
+                    <button type="button" class="btn btn-outline-danger" id="paperDeleteButton">Delete paper</button>
+                    <span class="actions-spacer"></span>
+                    <button type="button" class="btn cancel-btn" id="paperRescanButton" hidden>Re-scan PDF</button>
+                    <button type="button" class="btn cancel-btn" id="paperDownloadButton" hidden>Download PDF</button>
+                    <button type="button" class="btn cancel-btn" id="paperEditButton">Edit details</button>
+                    <button type="button" class="btn login-btn" id="closePaperDetailsButton">Close</button>
                 </div>
             </section>
         </div>
@@ -260,7 +236,8 @@
 </div>
 
 <script src="papers.js"></script>
-<script src="theme.js"></script>
 <script src="ui-feedback.js"></script>
+<script src="user-chip.js"></script>
+<script src="app-shell.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 
-const API_BASE = "http://127.0.0.1:8000/api/";
+const API_BASE = window.ResearchMateConfig.apiBase;
 
 // ================================
 // Helper Functions
@@ -58,7 +58,7 @@ if (loginForm) {
         const password = document.getElementById("password")?.value;
 
         if (!username || !password) {
-            alert("Please enter your username and password.");
+            ResearchMateUI.toast("Enter both your username and password.", "warning", "Missing details");
             return;
         }
 
@@ -95,7 +95,7 @@ if (loginForm) {
 
         } catch (error) {
             console.error("Login error:", error);
-            alert(error.message || "Login failed. Please try again.");
+            ResearchMateUI.toast(error.message || "Please check your details and try again.", "error", "Couldn't log in");
 
         } finally {
             if (submitButton) {
@@ -146,12 +146,12 @@ if (registerForm) {
             !password ||
             !confirmPassword
         ) {
-            alert("Please fill in all fields.");
+            ResearchMateUI.toast("Every field is required to create your account.", "warning", "Missing details");
             return;
         }
 
         if (password !== confirmPassword) {
-            alert("Passwords do not match!");
+            ResearchMateUI.toast("The two passwords are different. Type them again.", "warning", "Passwords don't match");
             return;
         }
 
@@ -181,13 +181,13 @@ if (registerForm) {
 
             await readApiResponse(response);
 
-            alert("Registration successful! Please log in.");
+            ResearchMateUI.flash("Your account is ready. Log in to get started.", "success", "Account created");
 
             window.location.href = "index.html";
 
         } catch (error) {
             console.error("Registration error:", error);
-            alert(error.message || "Registration failed. Please try again.");
+            ResearchMateUI.toast(error.message || "Please try again in a moment.", "error", "Couldn't create the account");
 
         } finally {
             if (submitButton) {

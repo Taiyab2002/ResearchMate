@@ -6,7 +6,7 @@
 // Configuration & State
 // =====================================
 
-const API_BASE = "http://127.0.0.1:8000/api/";
+const API_BASE = window.ResearchMateConfig.apiBase;
 
 window.addEventListener("storage", event => {
     if (event.key === "rm_access_token" && !event.newValue) {
@@ -53,124 +53,11 @@ let chatMessages = [];
 let apiReady = false;
 let loadingProjectData = false;
 
-const defaults = {
-    milestones: [
-        { id: 1, title: "Define research question", date: "", done: true },
-        { id: 2, title: "Screen relevant papers", date: "", done: false },
-        { id: 3, title: "Draft literature review", date: "", done: false }
-    ],
-    compare: [
-        {
-            id: 1,
-            title: "Study A (sample)",
-            method: "Literature review",
-            sample: "Published studies",
-            finding: "Summarize key themes",
-            limitation: "Replace with verified details"
-        },
-        {
-            id: 2,
-            title: "Study B (sample)",
-            method: "Survey",
-            sample: "Study participants",
-            finding: "Record reported outcome",
-            limitation: "Check sample and scope"
-        }
-    ],
-    matrix: [
-        {
-            id: 1,
-            study: "Example study (2024)",
-            objective: "Investigate the topic",
-            method: "Review / sample",
-            finding: "Record verified result",
-            gap: "Validate using the paper"
-        }
-    ],
-    tasks: [
-        {
-            id: 1,
-            title: "Collect relevant papers",
-            priority: "High",
-            due: "",
-            status: "To do"
-        },
-        {
-            id: 2,
-            title: "Review abstracts",
-            priority: "Medium",
-            due: "",
-            status: "In progress"
-        },
-        {
-            id: 3,
-            title: "Set research objectives",
-            priority: "Low",
-            due: "",
-            status: "Done"
-        }
-    ],
-    events: [
-        { id: 1, title: "Review research question", date: "", type: "Milestone" }
-    ],
-    topics: [
-        {
-            id: 1,
-            name: "Central research topic",
-            parent: null,
-            gap: "Which populations or settings are underrepresented?"
-        },
-        {
-            id: 2,
-            name: "Methods and evidence",
-            parent: 1,
-            gap: "Which methods produce comparable evidence?"
-        },
-        {
-            id: 3,
-            name: "Limitations and future work",
-            parent: 1,
-            gap: "Which limitations recur across the papers?"
-        }
-    ],
-    chat: []
-};
+// Everything shown in the Studio comes from the API. Nothing is pre-filled.
 
-let state;
-
-try {
-    const scopedState = localStorage.getItem(KEY);
-    const legacyState = SHOULD_MIGRATE_LEGACY
-        ? localStorage.getItem("researchmate-studio-v1")
-        : null;
-    state = JSON.parse(scopedState || legacyState) || structuredClone(defaults);
-} catch (error) {
-    state = JSON.parse(JSON.stringify(defaults));
-}
-
-if (!state.compare) state.compare = defaults.compare;
-if (!state.topics) state.topics = defaults.topics;
-
-if (SHOULD_MIGRATE_LEGACY) {
-    localStorage.setItem("researchmate-studio-legacy-migrated", "true");
-}
-
-// Preserve existing browser data. Backend-backed collections are
-// loaded separately and are never silently overwritten.
-
-const save = () => {
-    try {
-        localStorage.setItem(KEY, JSON.stringify(state));
-    } catch (error) {
-        toast("Could not save browser-based data.", "warning");
-    }
-
-    updateCompletion();
-};
-
-const toast = (message, type = "success") => {
+const toast = (message, type = "success", title) => {
     if (window.ResearchMateUI?.toast) {
-        window.ResearchMateUI.toast(message, type);
+        window.ResearchMateUI.toast(message, type, title);
     } else {
         console.log(message);
     }
@@ -200,7 +87,7 @@ function handleSessionError(error) {
     localStorage.removeItem("rm_access_token");
     localStorage.removeItem("rm_refresh_token");
 
-    alert("Your session has expired. Please log in again.");
+    window.ResearchMateUI && ResearchMateUI.flash("Your session has expired. Please log in again.", "warning", "Signed out");
     window.location.replace("index.html");
 
     return true;
@@ -418,9 +305,17 @@ $("studioProjectSelect").addEventListener("change", async event => {
 // Load Project Workspace
 // =====================================
 
+let pendingWorkspaceReload = false;
+
 async function loadProjectWorkspace() {
 
-    if (!selectedProjectId || loadingProjectData) return;
+    if (!selectedProjectId) return;
+
+    // A project switch during a load must not be dropped: reload once this one ends.
+    if (loadingProjectData) {
+        pendingWorkspaceReload = true;
+        return;
+    }
 
     loadingProjectData = true;
 
@@ -436,7 +331,9 @@ async function loadProjectWorkspace() {
             loadMilestones(),
             loadMatrix(),
             loadTasks(),
-            loadEvents()
+            loadEvents(),
+            loadTopics(),
+            loadCompare()
         ]);
 
         await loadConversation();
@@ -445,6 +342,8 @@ async function loadProjectWorkspace() {
             "Workspace synchronized with the selected project.";
 
         updateCompletion();
+
+        offerBrowserImport();
 
     } catch (error) {
 
@@ -460,6 +359,78 @@ async function loadProjectWorkspace() {
     } finally {
 
         loadingProjectData = false;
+
+        if (pendingWorkspaceReload) {
+            pendingWorkspaceReload = false;
+            loadProjectWorkspace();
+        }
+    }
+}
+
+
+// =====================================
+// One-time import of items older versions kept only in this browser
+// =====================================
+
+const IMPORT_FLAG = `researchmate-studio-import-decided:${USER_SCOPE}`;
+const SAMPLE_TOPICS = ["Central research topic", "Methods and evidence", "Limitations and future work"];
+const SAMPLE_COMPARE = ["Study A (sample)", "Study B (sample)"];
+
+async function offerBrowserImport() {
+
+    if (localStorage.getItem(IMPORT_FLAG)) return;
+
+    let old;
+    try {
+        old = JSON.parse(localStorage.getItem(`researchmate-studio-v1:${USER_SCOPE}`) || "null");
+    } catch (error) {
+        old = null;
+    }
+
+    if (!old) {
+        localStorage.setItem(IMPORT_FLAG, "none");
+        return;
+    }
+
+    const oldTopics = (old.topics || []).filter(item => item.name && !SAMPLE_TOPICS.includes(item.name));
+    const oldRows = (old.compare || []).filter(item => item.title && !SAMPLE_COMPARE.includes(item.title));
+
+    if (!oldTopics.length && !oldRows.length) {
+        localStorage.setItem(IMPORT_FLAG, "none");
+        return;
+    }
+
+    const project = projects.find(item => Number(item.id) === Number(selectedProjectId));
+
+    const confirmed = await ResearchMateUI.confirm({
+        title: "Bring over your saved notes?",
+        message: `Earlier versions kept ${oldTopics.length} topic${oldTopics.length === 1 ? "" : "s"} and ${oldRows.length} comparison row${oldRows.length === 1 ? "" : "s"} only in this browser. Add them to "${project ? project.title : "this project"}"? They'll then be saved with your account.`,
+        confirmText: "Add them",
+        cancelText: "Skip"
+    });
+
+    localStorage.setItem(IMPORT_FLAG, confirmed ? "imported" : "skipped");
+
+    if (!confirmed) return;
+
+    try {
+        const idMap = {};
+        for (const item of oldTopics.filter(topic => !topic.parent)) {
+            const created = await apiRequest("topics/", { method: "POST", body: JSON.stringify({ project: selectedProjectId, name: item.name, gap: item.gap || "" }) });
+            idMap[item.id] = created.id;
+        }
+        for (const item of oldTopics.filter(topic => topic.parent)) {
+            await apiRequest("topics/", { method: "POST", body: JSON.stringify({ project: selectedProjectId, name: item.name, gap: item.gap || "", parent: idMap[item.parent] || null }) });
+        }
+        for (const row of oldRows) {
+            await apiRequest("comparison/", { method: "POST", body: JSON.stringify({
+                project: selectedProjectId, title: row.title, method: row.method || "", sample: row.sample || "",
+                finding: row.finding || "", limitation: row.limitation || "" }) });
+        }
+        await Promise.all([loadTopics(), loadCompare()]);
+        toast("Your saved topics and comparison rows are now part of this project.", "success", "Imported");
+    } catch (error) {
+        toast(error.message, "error", "Couldn't import everything");
     }
 }
 
@@ -624,7 +595,12 @@ $("milestoneList").addEventListener("click", async event => {
 
     const id = button.dataset.deleteMilestone;
 
-    if (!confirm("Delete this milestone?")) return;
+    if (!(await ResearchMateUI.confirm({
+        title: "Delete this milestone?",
+        message: "The milestone will be removed and your project progress will be recalculated.",
+        confirmText: "Delete milestone",
+        tone: "danger"
+    }))) return;
 
     try {
 
@@ -1167,7 +1143,12 @@ $("matrixBody").addEventListener("click", async event => {
 
     const id = button.dataset.deleteMatrix;
 
-    if (!confirm("Delete this literature matrix entry?")) return;
+    if (!(await ResearchMateUI.confirm({
+        title: "Delete this matrix entry?",
+        message: "This row will be removed from your literature matrix.",
+        confirmText: "Delete entry",
+        tone: "danger"
+    }))) return;
 
     try {
 
@@ -1239,9 +1220,16 @@ $("exportMatrix").addEventListener("click", () => {
 // Paper Comparison Studio
 // =====================================
 
+let compareRows = [];
+
+async function loadCompare() {
+    compareRows = getList(await apiRequest(`comparison/?project=${selectedProjectId}`));
+    renderCompare();
+}
+
 function renderCompare() {
 
-    $("compareBody").innerHTML = state.compare.map(item => `
+    $("compareBody").innerHTML = compareRows.map(item => `
         <tr data-id="${item.id}">
 
             ${["title", "method", "sample", "finding", "limitation"]
@@ -1270,53 +1258,88 @@ function renderCompare() {
 }
 
 
-$("addCompareRow").addEventListener("click", () => {
+$("addCompareRow").addEventListener("click", async () => {
 
-    state.compare.push({
-        id: Date.now(),
-        title: "New paper",
-        method: "",
-        sample: "",
-        finding: "",
-        limitation: ""
-    });
+    if (!selectedProjectId) {
+        toast("Choose a project first.", "warning");
+        return;
+    }
 
-    save();
-    renderCompare();
+    try {
+        const row = await apiRequest("comparison/", {
+            method: "POST",
+            body: JSON.stringify({ project: selectedProjectId, title: "New paper" })
+        });
 
-    toast("Comparison row added.");
-});
+        compareRows.push(row);
+        renderCompare();
 
+        const input = $("compareBody").querySelector(`tr[data-id="${row.id}"] input`);
+        if (input) { input.focus(); input.select(); }
 
-$("compareBody").addEventListener("change", event => {
+        toast("Fill in the details, they save as you go.", "success", "Row added");
 
-    const row = event.target.closest("tr");
-
-    const item = state.compare.find(
-        entry => String(entry.id) === String(row?.dataset.id)
-    );
-
-    if (item && event.target.dataset.field) {
-
-        item[event.target.dataset.field] = event.target.value;
-
-        save();
+    } catch (error) {
+        if (!handleSessionError(error)) toast(error.message, "error", "Couldn't add the row");
     }
 });
 
 
-$("compareBody").addEventListener("click", event => {
+$("compareBody").addEventListener("change", async event => {
+
+    const row = event.target.closest("tr");
+    const field = event.target.dataset.field;
+
+    const item = compareRows.find(entry => String(entry.id) === String(row?.dataset.id));
+
+    if (!item || !field) return;
+
+    const value = event.target.value.trim();
+
+    if (field === "title" && !value) {
+        toast("A paper needs a title.", "warning", "Title needed");
+        event.target.value = item.title;
+        return;
+    }
+
+    try {
+        const updated = await apiRequest(`comparison/${item.id}/`, {
+            method: "PATCH",
+            body: JSON.stringify({ [field]: value })
+        });
+        Object.assign(item, updated);
+    } catch (error) {
+        event.target.value = item[field] || "";
+        if (!handleSessionError(error)) toast(error.message, "error", "Couldn't save the change");
+    }
+});
+
+
+$("compareBody").addEventListener("click", async event => {
 
     const button = event.target.closest("[data-delete-compare]");
 
     if (!button) return;
 
-    state.compare = state.compare.filter(
-        item => String(item.id) !== button.dataset.deleteCompare
-    );
+    const item = compareRows.find(entry => String(entry.id) === button.dataset.deleteCompare);
 
-    save();
-    renderCompare();
+    const confirmed = await ResearchMateUI.confirm({
+        title: "Remove this paper from the comparison?",
+        message: item ? `"${item.title}" will be removed from this table.` : "This row will be removed.",
+        confirmText: "Remove row",
+        tone: "danger"
+    });
+
+    if (!confirmed) return;
+
+    try {
+        await apiRequest(`comparison/${button.dataset.deleteCompare}/`, { method: "DELETE" });
+        compareRows = compareRows.filter(entry => String(entry.id) !== button.dataset.deleteCompare);
+        renderCompare();
+        toast("The row was removed.", "success", "Row removed");
+    } catch (error) {
+        if (!handleSessionError(error)) toast(error.message, "error", "Couldn't remove the row");
+    }
 });
 
 
@@ -1670,7 +1693,12 @@ $("workflowBoard").addEventListener("click", async event => {
 
     const id = button.dataset.deleteTask;
 
-    if (!confirm("Delete this task?")) return;
+    if (!(await ResearchMateUI.confirm({
+        title: "Delete this task?",
+        message: "The task will be permanently removed.",
+        confirmText: "Delete task",
+        tone: "danger"
+    }))) return;
 
     try {
 
@@ -1840,7 +1868,12 @@ $("timelineList").addEventListener("click", async event => {
 
     const id = button.dataset.deleteEvent;
 
-    if (!confirm("Delete this timeline event?")) return;
+    if (!(await ResearchMateUI.confirm({
+        title: "Delete this event?",
+        message: "The event will be removed from your timeline.",
+        confirmText: "Delete event",
+        tone: "danger"
+    }))) return;
 
     try {
 
@@ -1865,79 +1898,124 @@ $("timelineList").addEventListener("click", async event => {
 // Topic Explorer
 // =====================================
 
+let topics = [];
+
+async function loadTopics() {
+    topics = getList(await apiRequest(`topics/?project=${selectedProjectId}`));
+    renderTopics();
+}
+
 function renderTopics() {
     const parent = $("topicParent");
     const selected = parent.value;
 
     parent.innerHTML =
         '<option value="">No parent / central topic</option>' +
-        state.topics.map(item => `
+        topics.map(item => `
             <option value="${item.id}">${esc(item.name)}</option>
         `).join("");
 
-    if (state.topics.some(item => String(item.id) === selected)) {
+    if (topics.some(item => String(item.id) === selected)) {
         parent.value = selected;
     }
 
-    $("topicMap").innerHTML = state.topics.map(item => `
-        <button class="rm-topic-node" data-topic="${item.id}">
-            <strong>${esc(item.name)}</strong>
-            <small>${item.parent ? "↳ linked topic" : "◉ central / independent"}</small>
-        </button>
+    const nameOf = id => (topics.find(item => item.id === id) || {}).name;
+
+    $("topicMap").innerHTML = topics.map(item => `
+        <span class="rm-topic-chip">
+            <button class="rm-topic-node" data-topic="${item.id}">
+                <strong>${esc(item.name)}</strong>
+                <small>${item.parent ? "↳ under " + esc(nameOf(item.parent) || "another topic") : "◉ central / independent"}</small>
+            </button>
+            <button class="rm-icon-btn" data-delete-topic="${item.id}" aria-label="Remove topic ${esc(item.name)}">×</button>
+        </span>
     `).join("") || empty("Add a topic to start your map.");
 
-    $("gapList").innerHTML = state.topics.filter(item => item.gap).map(item => `
+    $("gapList").innerHTML = topics.filter(item => item.gap).map(item => `
         <div class="rm-gap-item">
             <strong>${esc(item.name)}</strong>
             <div>${esc(item.gap)}</div>
-            <small>Question to investigate · manually entered</small>
+            <small>Question to investigate</small>
         </div>
     `).join("") || empty("Add a possible gap or research question to a topic.");
 }
 
-function addTopicToMap(name, gap = "", parentId = null) {
+async function addTopicToMap(name, gap = "", parentId = null) {
     const cleanName = String(name || "").trim();
-    if (!cleanName) return;
+    if (!cleanName || !selectedProjectId) return;
 
-    const existing = state.topics.find(item =>
+    const existing = topics.find(item =>
         item.name.toLowerCase() === cleanName.toLowerCase()
     );
-    if (existing) {
-        if (gap && !(existing.gap || "").includes(gap)) {
-            existing.gap = existing.gap
-                ? `${existing.gap} | ${gap}`
-                : gap;
-            save();
-            renderTopics();
-            toast("Research note added to the existing topic.", "success");
-        } else {
-            toast("This topic is already in your map.", "info");
-        }
-        return;
-    }
 
-    state.topics.push({
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        name: cleanName,
-        parent: parentId,
-        gap: String(gap || "")
-    });
-    save();
-    renderTopics();
+    try {
+        if (existing) {
+            if (gap && !(existing.gap || "").includes(gap)) {
+                const updated = await apiRequest(`topics/${existing.id}/`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ gap: existing.gap ? `${existing.gap} | ${gap}` : gap })
+                });
+                Object.assign(existing, updated);
+                renderTopics();
+                toast("The note was added to the existing topic.", "success", "Topic updated");
+            } else {
+                toast("This topic is already in your map.", "info");
+            }
+            return;
+        }
+
+        const created = await apiRequest("topics/", {
+            method: "POST",
+            body: JSON.stringify({
+                project: selectedProjectId,
+                name: cleanName,
+                gap: String(gap || ""),
+                parent: parentId
+            })
+        });
+        topics.push(created);
+        renderTopics();
+        toast(`"${cleanName}" is on your map.`, "success", "Topic added");
+
+    } catch (error) {
+        if (!handleSessionError(error)) toast(error.message, "error", "Couldn't save the topic");
+    }
 }
 
-$("topicForm").addEventListener("submit", event => {
+$("topicForm").addEventListener("submit", async event => {
     event.preventDefault();
-    addTopicToMap(
+    const form = event.target;
+    await addTopicToMap(
         $("topicName").value,
         $("topicGap").value.trim(),
         $("topicParent").value ? Number($("topicParent").value) : null
     );
-    event.target.reset();
-    toast("Topic added to your map.");
+    form.reset();
 });
 
-$("topicMap").addEventListener("click", event => {
+$("topicMap").addEventListener("click", async event => {
+
+    const remove = event.target.closest("[data-delete-topic]");
+
+    if (remove) {
+        const item = topics.find(topic => String(topic.id) === remove.dataset.deleteTopic);
+        const confirmed = await ResearchMateUI.confirm({
+            title: "Remove this topic?",
+            message: item ? `"${item.name}" and its research question will be removed. Topics under it stay on the map.` : "The topic will be removed.",
+            confirmText: "Remove topic",
+            tone: "danger"
+        });
+        if (!confirmed) return;
+        try {
+            await apiRequest(`topics/${remove.dataset.deleteTopic}/`, { method: "DELETE" });
+            await loadTopics();
+            toast("The topic was removed.", "success", "Topic removed");
+        } catch (error) {
+            if (!handleSessionError(error)) toast(error.message, "error", "Couldn't remove the topic");
+        }
+        return;
+    }
+
     const button = event.target.closest("[data-topic]");
     if (!button) return;
 
@@ -1945,8 +2023,8 @@ $("topicMap").addEventListener("click", event => {
         node.classList.toggle("selected", node === button);
     });
 
-    const item = state.topics.find(topic => String(topic.id) === button.dataset.topic);
-    if (item) toast(`${item.name}${item.gap ? " — " + item.gap : ""}`, "info");
+    const item = topics.find(topic => String(topic.id) === button.dataset.topic);
+    if (item) toast(item.gap || "No research question has been added to this topic yet.", "info", item.name);
 });
 
 function getSelectedProjectPaperContext() {
@@ -2143,22 +2221,39 @@ function updateCompletion() {
 // Feature Navigation
 // =====================================
 
-function setPanel(name) {
+function setPanel(name, moveFocus = false) {
 
     document.querySelectorAll(".rm-feature-tab").forEach(button => {
-        button.classList.toggle("active", button.dataset.panel === name);
+        const selected = button.dataset.panel === name;
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        if (selected && moveFocus) button.focus();
     });
 
     document.querySelectorAll(".rm-feature-panel").forEach(panel => {
-        panel.classList.toggle("active", panel.id === "panel-" + name);
+        const selected = panel.id === "panel-" + name;
+        panel.classList.toggle("active", selected);
+        panel.hidden = !selected;
     });
 }
 
 
-document.querySelectorAll(".rm-feature-tab").forEach(button => {
+document.querySelectorAll(".rm-feature-tab").forEach((button, index, buttons) => {
 
     button.addEventListener("click", () => {
         setPanel(button.dataset.panel);
+    });
+
+    button.addEventListener("keydown", event => {
+        let nextIndex = index;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % buttons.length;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index - 1 + buttons.length) % buttons.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = buttons.length - 1;
+        else return;
+        event.preventDefault();
+        setPanel(buttons[nextIndex].dataset.panel, true);
     });
 });
 
@@ -2166,6 +2261,8 @@ document.querySelectorAll(".rm-feature-tab").forEach(button => {
 // =====================================
 // Initialize
 // =====================================
+
+setPanel("progress");
 
 async function initializeStudio() {
 

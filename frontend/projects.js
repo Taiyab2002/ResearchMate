@@ -1,5 +1,5 @@
 
-const API_BASE = "http://127.0.0.1:8000/api/";
+const API_BASE = window.ResearchMateConfig.apiBase;
 
 window.addEventListener("storage", event => {
     if (event.key === "rm_access_token" && !event.newValue) {
@@ -148,7 +148,7 @@ function handleSessionError(error) {
         localStorage.removeItem("rm_access_token");
         localStorage.removeItem("rm_refresh_token");
 
-        alert("Your session has expired. Please log in again.");
+        window.ResearchMateUI && ResearchMateUI.flash("Your session has expired. Please log in again.", "warning", "Signed out");
 
         window.location.replace("index.html");
 
@@ -629,7 +629,8 @@ function filterProjects() {
     });
 
 
-    emptyProjects.hidden = visibleCount !== 0;
+    // The "no match" message only makes sense when there are projects to match against.
+    emptyProjects.hidden = projects.length === 0 || visibleCount !== 0;
 
 }
 
@@ -719,9 +720,12 @@ function editProject(project) {
 
 async function deleteProject(project) {
 
-    const confirmed = confirm(
-        `Are you sure you want to delete "${project.title}"?\n\nThis action cannot be undone.`
-    );
+    const confirmed = await ResearchMateUI.confirm({
+        title: "Delete this project?",
+        message: `"${project.title}" will be removed together with its papers and their uploaded PDFs. This can't be undone.`,
+        confirmText: "Delete project",
+        tone: "danger"
+    });
 
     if (!confirmed) return;
 
@@ -735,7 +739,7 @@ async function deleteProject(project) {
 
         await loadProjects();
 
-        alert("Project deleted successfully!");
+        ResearchMateUI.toast(`"${project.title}" was deleted.`, "success", "Project deleted");
 
 
     } catch (error) {
@@ -744,7 +748,7 @@ async function deleteProject(project) {
 
         if (handleSessionError(error)) return;
 
-        alert(`Unable to delete project:\n${error.message}`);
+        ResearchMateUI.toast(error.message, "error", "Couldn't delete the project");
 
     }
 
@@ -811,7 +815,7 @@ projectForm.addEventListener("submit", async function (event) {
 
     if (!title || !field) {
 
-        alert("Please enter the project title and research field.");
+        ResearchMateUI.toast("Add a title and a research field to continue.", "warning", "Missing details");
 
         return;
     }
@@ -829,7 +833,7 @@ projectForm.addEventListener("submit", async function (event) {
 
     if (duplicate) {
 
-        alert("A project with this title already exists.");
+        ResearchMateUI.toast("You already have a project with this title. Choose a different one.", "warning", "Title already used");
 
         return;
     }
@@ -873,6 +877,8 @@ projectForm.addEventListener("submit", async function (event) {
         }
 
 
+        const wasEditing = editingProjectId !== null;
+
         closeModal(projectModal);
 
         resetProjectForm();
@@ -880,10 +886,10 @@ projectForm.addEventListener("submit", async function (event) {
         await loadProjects();
 
 
-        alert(
-            editingProjectId === null
-                ? "Project created successfully!"
-                : "Project updated successfully!"
+        ResearchMateUI.toast(
+            `"${title}" ${wasEditing ? "was updated." : "is ready to go."}`,
+            "success",
+            wasEditing ? "Project updated" : "Project created"
         );
 
 
@@ -893,7 +899,7 @@ projectForm.addEventListener("submit", async function (event) {
 
         if (handleSessionError(error)) return;
 
-        alert(`Unable to save project:\n${error.message}`);
+        ResearchMateUI.toast(error.message, "error", "Couldn't save the project");
 
 
     } finally {
@@ -935,6 +941,10 @@ async function loadProjects() {
 
         if (handleSessionError(error)) return;
 
+
+        ["totalProjects", "activeProjects", "completedProjects"].forEach(function (id) {
+            document.getElementById(id).textContent = "–";
+        });
 
         projectsGrid.innerHTML = `
             <div class="activity-note">

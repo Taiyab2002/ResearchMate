@@ -1,0 +1,240 @@
+/* ResearchMate — Dashboard & Projects workspace redesign
+   Additive presentation layer. Existing DOM IDs, API hooks and JS contracts stay intact. */
+:root {
+  --rm-violet: #9b82ff;
+  --rm-violet-strong: #8064f5;
+  --rm-cyan: #79dce8;
+  --rm-radius-xl: 24px;
+  --rm-radius-lg: 18px;
+  --rm-shadow: 0 18px 48px rgba(8, 12, 28, .13);
+}
+
+.dashboard-body .dashboard-main {
+  width: min(100%, 1600px);
+  margin-inline: auto;
+  padding: clamp(24px, 3.2vw, 48px) clamp(20px, 3.4vw, 52px) 34px;
+  min-width: 0;
+}
+.dashboard-body .dashboard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin: 0 0 30px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--border-color, rgba(145,155,190,.18));
+}
+.dashboard-body .dashboard-header .eyebrow {
+  margin: 0 0 10px;
+  color: var(--rm-cyan);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .19em;
+}
+.dashboard-body .dashboard-header h1 {
+  margin: 0;
+  font-size: clamp(30px, 3vw, 43px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+  font-weight: 750;
+}
+.dashboard-body .dashboard-subtitle {
+  margin: 10px 0 0;
+  max-width: 620px;
+  color: var(--text-muted, #98a4b8);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.dashboard-body .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 22px;
+}
+.dashboard-body .project-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashboard-body .stat-card,
+.dashboard-body .content-card,
+.dashboard-body .project-card,
+.dashboard-body .progress-overview {
+  border: 1px solid var(--border-color, rgba(145,155,190,.2));
+  background: var(--card-bg, rgba(255,255,255,.035));
+  box-shadow: var(--rm-shadow);
+  backdrop-filter: blur(14px);
+}
+.dashboard-body .stat-card {
+  position: relative;
+  min-width: 0;
+  padding: 21px 22px 19px;
+  border-radius: var(--rm-radius-lg);
+  overflow: hidden;
+  transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+}
+.dashboard-body .stat-card::after {
+  content: "";
+  position: absolute;
+  width: 105px; height: 105px;
+  right: -42px; top: -48px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(155,130,255,.17), transparent 70%);
+  pointer-events: none;
+}
+.dashboard-body .stat-card:hover,
+.dashboard-body .project-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(155,130,255,.48);
+  box-shadow: 0 22px 55px rgba(8,12,28,.19);
+}
+.dashboard-body .stat-icon {
+  display: grid;
+  place-items: center;
+  width: 42px; height: 42px;
+  margin-bottom: 17px;
+  border-radius: 13px;
+  font-size: 18px;
+  background: rgba(125,145,255,.13);
+  color: #9eb4ff;
+}
+.dashboard-body .stat-icon.purple { color: #b7a2ff; background: rgba(155,130,255,.15); }
+.dashboard-body .stat-icon.green { color: #81d8b4; background: rgba(91,206,157,.13); }
+.dashboard-body .stat-icon.orange { color: #f4bd83; background: rgba(244,189,131,.13); }
+.dashboard-body .stat-card > p { margin: 0 0 5px; color: var(--text-muted, #9ba7bb); font-size: 12px; font-weight: 650; }
+.dashboard-body .stat-card h2 { margin: 0; font-size: clamp(26px, 2.5vw, 34px); line-height: 1.15; font-weight: 780; letter-spacing: -.04em; }
+.dashboard-body .stat-card small { display: block; margin-top: 8px; color: var(--text-muted, #8e9aaf); font-size: 11px; line-height: 1.5; }
+.dashboard-body .dashboard-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, .85fr);
+  gap: 18px;
+  margin: 0 0 18px;
+}
+.dashboard-body .content-card,
+.dashboard-body .progress-overview { min-width: 0; padding: 23px; border-radius: var(--rm-radius-xl); }
+.dashboard-body .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 19px; }
+.dashboard-body .section-heading h2 { margin: 0; font-size: 17px; font-weight: 740; letter-spacing: -.02em; }
+.dashboard-body .section-heading p { margin: 5px 0 0; color: var(--text-muted, #96a1b5); font-size: 12px; }
+.dashboard-body .text-link { color: var(--rm-violet); font-size: 12px; font-weight: 750; text-decoration: none; white-space: nowrap; }
+.dashboard-body .text-link:hover { color: var(--rm-cyan); }
+.dashboard-body #dashboardProjects,
+.dashboard-body #dashboardActivity { min-width: 0; }
+.dashboard-body #dashboardProjects > p,
+.dashboard-body #dashboardActivity > p { color: var(--text-muted, #9ba7bb); font-size: 13px; }
+.dashboard-body #dashboardProjects .project-item,
+.dashboard-body #dashboardProjects > a,
+.dashboard-body #dashboardActivity .activity-item,
+.dashboard-body #dashboardActivity > div {
+  border-color: var(--border-color, rgba(145,155,190,.17));
+}
+.dashboard-body .progress-overview { margin: 0 0 18px; }
+.dashboard-body .progress-summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin: 22px 0 13px; }
+.dashboard-body .progress-summary h3 { margin: 0; font-size: 14px; font-weight: 720; }
+.dashboard-body .progress-summary p { margin: 5px 0 0; color: var(--text-muted, #96a1b5); font-size: 12px; }
+.dashboard-body .progress-summary strong { color: var(--rm-violet); font-size: 27px; letter-spacing: -.04em; }
+.dashboard-body .overall-track { height: 10px; overflow: hidden; border-radius: 20px; background: rgba(130,145,180,.15); }
+.dashboard-body .overall-track .progress-fill { border-radius: inherit; background: linear-gradient(90deg, #7963ed, #a88bff 60%, #78d9e6); box-shadow: 0 0 18px rgba(155,130,255,.32); }
+.dashboard-body .demo-badge { padding: 6px 10px; border-radius: 999px; color: #83d7bd; background: rgba(83,190,145,.11); font-size: 9px; font-weight: 800; letter-spacing: .12em; }
+.dashboard-body .dashboard-footer { padding: 12px 2px 0; color: var(--text-muted, #8591a6); font-size: 11px; }
+
+/* My Projects — discovery and project management workspace */
+.dashboard-body .create-project-btn {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 19px;
+  border: 1px solid rgba(167,145,255,.48);
+  border-radius: 13px;
+  color: #fff;
+  background: linear-gradient(120deg, #755ee7, #9877f7);
+  box-shadow: 0 10px 25px rgba(117,94,231,.22);
+  font-weight: 750;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.dashboard-body .create-project-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(117,94,231,.3); }
+.dashboard-body .project-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 12px;
+  border: 1px solid var(--border-color, rgba(145,155,190,.2));
+  border-radius: 17px;
+  background: var(--card-bg, rgba(255,255,255,.03));
+}
+.dashboard-body .project-search { flex: 1 1 420px; min-width: 180px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.dashboard-body .project-search > span { color: var(--rm-cyan); font-size: 22px; }
+.dashboard-body .project-search input { width: 100%; min-height: 39px; border: 0; outline: 0; color: inherit; background: transparent; font-size: 13px; }
+.dashboard-body .project-search input::placeholder { color: var(--text-muted, #8793a8); }
+.dashboard-body .project-toolbar select { min-width: 165px; min-height: 41px; padding: 0 34px 0 12px; border: 1px solid var(--border-color, rgba(145,155,190,.25)); border-radius: 11px; color: inherit; background-color: var(--input-bg, rgba(20,27,45,.7)); font-size: 12px; }
+.dashboard-body .projects-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+.dashboard-body .project-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 275px;
+  padding: 21px;
+  border-radius: 20px;
+  transition: transform .24s ease, border-color .24s ease, box-shadow .24s ease;
+}
+.dashboard-body .project-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+.dashboard-body .project-mark { display: grid; place-items: center; width: 47px; height: 47px; border-radius: 15px; font-size: 13px; font-weight: 850; letter-spacing: .04em; }
+.dashboard-body .project-mark.blue { color: #9ed5ff; background: linear-gradient(145deg, rgba(71,155,235,.22), rgba(71,155,235,.08)); }
+.dashboard-body .project-mark.purple { color: #c2adff; background: linear-gradient(145deg, rgba(151,113,246,.23), rgba(151,113,246,.08)); }
+.dashboard-body .project-mark.green { color: #8de0bd; background: linear-gradient(145deg, rgba(77,190,142,.22), rgba(77,190,142,.08)); }
+.dashboard-body .status-badge { padding: 6px 9px; border-radius: 999px; font-size: 10px; font-weight: 750; white-space: nowrap; }
+.dashboard-body .status-progress { color: #bbaaff; background: rgba(151,119,247,.13); }
+.dashboard-body .status-completed { color: #82d9b4; background: rgba(80,190,140,.13); }
+.dashboard-body .project-field { margin: 0 0 6px; color: var(--rm-cyan); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.dashboard-body .project-card h2 { margin: 0 0 9px; font-size: 18px; line-height: 1.3; font-weight: 760; letter-spacing: -.025em; }
+.dashboard-body .project-description { margin: 0 0 20px; color: var(--text-muted, #98a4b8); font-size: 12px; line-height: 1.65; }
+.dashboard-body .project-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: auto; margin-bottom: 9px; color: var(--text-muted, #96a1b5); font-size: 11px; }
+.dashboard-body .project-meta strong { color: var(--text-color, inherit); font-size: 12px; }
+.dashboard-body .project-card .progress-track { height: 7px; overflow: hidden; border-radius: 20px; background: rgba(130,145,180,.15); }
+.dashboard-body .project-card .progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #657eea, #8e9cff); }
+.dashboard-body .project-card .purple-fill { background: linear-gradient(90deg, #7961e9, #b18cff); }
+.dashboard-body .project-card .green-fill { background: linear-gradient(90deg, #4eb98d, #91dfb9); }
+.dashboard-body .project-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color, rgba(145,155,190,.16)); color: var(--text-muted, #8f9bb0); font-size: 10px; }
+.dashboard-body .project-view-btn { padding: 0; border: 0; color: var(--rm-violet); background: transparent; font-size: 11px; font-weight: 800; }
+.dashboard-body .project-view-btn:hover { color: var(--rm-cyan); }
+.dashboard-body .empty-projects { margin: 20px 0; padding: 28px; border: 1px dashed var(--border-color, rgba(145,155,190,.3)); border-radius: 16px; color: var(--text-muted, #96a1b5); text-align: center; }
+.dashboard-body .project-modal[hidden] { display: none !important; }
+.dashboard-body .project-modal-card { border: 1px solid var(--border-color, rgba(145,155,190,.24)); border-radius: 22px; box-shadow: 0 25px 80px rgba(0,0,0,.28); }
+.dashboard-body .project-modal-card .section-heading { margin-bottom: 22px; }
+.dashboard-body .project-modal-card input,
+.dashboard-body .project-modal-card textarea,
+.dashboard-body .project-modal-card select { border-radius: 11px; }
+
+html[data-theme="light"] .dashboard-body .stat-card,
+html[data-theme="light"] .dashboard-body .content-card,
+html[data-theme="light"] .dashboard-body .progress-overview,
+html[data-theme="light"] .dashboard-body .project-card,
+html[data-theme="light"] .dashboard-body .project-toolbar {
+  background: rgba(255,255,255,.88);
+  border-color: rgba(99,112,145,.17);
+  box-shadow: 0 14px 38px rgba(45,55,85,.07);
+}
+html[data-theme="light"] .dashboard-body .project-toolbar select { background-color: #fff; }
+html[data-theme="light"] .dashboard-body .project-search input { color: #20283a; }
+
+@media (max-width: 1100px) {
+  .dashboard-body .stats-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dashboard-body .projects-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dashboard-body .dashboard-content-grid { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 680px) {
+  .dashboard-body .dashboard-main { padding: 22px 15px 28px; }
+  .dashboard-body .dashboard-header { align-items: flex-start; flex-direction: column; gap: 17px; margin-bottom: 21px; padding-bottom: 19px; }
+  .dashboard-body .dashboard-header h1 { font-size: 29px; }
+  .dashboard-body .stats-grid,
+  .dashboard-body .project-stats,
+  .dashboard-body .projects-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .dashboard-body .stat-card { padding: 18px; }
+  .dashboard-body .content-card,
+  .dashboard-body .progress-overview { padding: 18px; border-radius: 18px; }
+  .dashboard-body .project-toolbar { align-items: stretch; flex-direction: column; padding: 10px; }
+  .dashboard-body .project-search { flex-basis: auto; }
+  .dashboard-body .project-toolbar select { width: 100%; }
+  .dashboard-body .create-project-btn { width: 100%; }
+  .dashboard-body .project-card { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-body .stat-card,
+  .dashboard-body .project-card,
+  .dashboard-body .create-project-btn { transition: none !important; }
+}

@@ -1,4 +1,10 @@
-const API_BASE_URL = "http://127.0.0.1:8000/api";
+/* =========================================================
+   ResearchMate · Profile
+   Every value comes from the API. Saving returns the server's
+   copy, and that copy is what the page (and the sidebar) shows.
+========================================================= */
+
+const API_BASE_URL = window.ResearchMateConfig.apiBase.replace(/\/$/, "");
 
 window.addEventListener("storage", event => {
     if (event.key === "rm_access_token" && !event.newValue) {
@@ -6,13 +12,14 @@ window.addEventListener("storage", event => {
     }
 });
 
-const profileForm = document.getElementById("profileForm");
-const profileMessage = document.getElementById("profileMessage");
-const preferencesMessage = document.getElementById("preferencesMessage");
-const saveProfileButton = document.getElementById("saveProfileButton");
+const $ = id => document.getElementById(id);
+const ui = () => window.ResearchMateUI;
 
 const FIELD_IDS = {
     full_name: "fullName",
+    email: "email",
+    occupation_type: "occupationType",
+    occupation_title: "occupationTitle",
     university: "university",
     department: "department",
     student_id: "studentId",
@@ -20,19 +27,16 @@ const FIELD_IDS = {
     bio: "bio"
 };
 
-const DEFAULT_PROFILE = {
-    full_name: "",
-    email: "",
-    university: "",
-    department: "",
-    student_id: "",
-    study_level: "",
-    bio: "",
-    email_notifications: true,
-    research_tips: true
+const ROLE_LABELS = {
+    student: "Student",
+    researcher: "Researcher",
+    faculty: "Faculty / Professor",
+    professional: "Working professional",
+    other: "Member"
 };
 
-let originalProfile = { ...DEFAULT_PROFILE };
+let originalProfile = null;   // last copy saved on the server
+let pendingAvatar = null;     // { blob, previewUrl } while a new picture is being previewed
 
 function getAccessToken() {
     return localStorage.getItem("rm_access_token");
@@ -41,6 +45,7 @@ function getAccessToken() {
 function clearSessionAndRedirect() {
     localStorage.removeItem("rm_access_token");
     localStorage.removeItem("rm_refresh_token");
+    window.ResearchMateUI && ResearchMateUI.flash("Your session has expired. Please log in again.", "warning", "Signed out");
     window.location.replace("index.html");
 }
 
@@ -107,147 +112,452 @@ async function authenticatedRequest(url, options = {}) {
     return response;
 }
 
-function getFormProfile() {
-    const profile = {};
-    Object.entries(FIELD_IDS).forEach(([key, id]) => {
-        profile[key] = document.getElementById(id)?.value?.trim() || "";
-    });
-    profile.email_notifications = document.getElementById("emailNotifications").checked;
-    profile.research_tips = document.getElementById("researchTips").checked;
-    return profile;
+/* =========================================================
+   HELPERS
+========================================================= */
+
+async function readJson(response) {
+    return response.json().catch(() => ({}));
 }
 
-function getIdentityLabel(studyLevel) {
-    if (!studyLevel) return "ResearchMate Member";
-    if (["Student", "Employee", "Researcher", "Faculty / Professor"].includes(studyLevel)) {
-        return studyLevel;
+function errorText(data, fallback) {
+    if (data && typeof data.detail === "string") return data.detail;
+    const text = Object.values(data || {}).flat().filter(item => typeof item === "string").join(" ");
+    return text || fallback;
+}
+
+function setFieldError(id, message) {
+    const box = $(id);
+    if (!box) return;
+    box.textContent = message || "";
+    box.hidden = !message;
+}
+
+function isStudent() {
+    return $("occupationType").value === "student";
+}
+
+function readForm() {
+    const data = {};
+    Object.entries(FIELD_IDS).forEach(([key, id]) => {
+        data[key] = ($(id).value || "").trim();
+    });
+    if (!isStudent()) {
+        data.student_id = "";
+        data.study_level = "";
+    } else {
+        data.occupation_title = "";
     }
-    if (studyLevel === "PhD") return "PhD Researcher";
-    if (studyLevel === "Other") return "ResearchMate Member";
-    return `Student · ${studyLevel}`;
+    return data;
 }
 
-function updateProfilePreview() {
-    const profile = getFormProfile();
-    const name = profile.full_name || "Your Name";
-    document.getElementById("profileNamePreview").textContent = name;
-    document.getElementById("profileEmailPreview").textContent =
-        document.getElementById("email").value || "Email unavailable";
-
-    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2)
-        .map(part => part[0].toUpperCase()).join("");
-    document.getElementById("avatarPreview").textContent = initials || "?";
-
-    const identity = getIdentityLabel(profile.study_level);
-    document.getElementById("profileIdentityBadge").textContent = identity;
-    document.getElementById("accountTypeBadge").textContent = identity;
-
-    const complete = Boolean(profile.full_name && profile.university && profile.department);
-    const status = document.getElementById("profileStatus");
-    status.textContent = complete ? "Complete" : "Incomplete";
-    status.className = `badge ${complete ? "text-bg-success" : "text-bg-warning"}`;
-}
-
-function setProfileForm(profile) {
+function fillForm(profile) {
     Object.entries(FIELD_IDS).forEach(([key, id]) => {
-        document.getElementById(id).value = profile[key] || "";
+        $(id).value = profile[key] || "";
     });
-    document.getElementById("email").value = profile.email || "";
-    document.getElementById("emailNotifications").checked = profile.email_notifications !== false;
-    document.getElementById("researchTips").checked = profile.research_tips !== false;
-    updateProfilePreview();
+    $("occupationType").value = profile.occupation_type || "student";
+    $("emailNotifications").checked = profile.email_notifications !== false;
+    $("researchTips").checked = profile.research_tips !== false;
+    syncRoleFields();
+    updateBioCount();
 }
 
-Object.values(FIELD_IDS).forEach(id => {
-    document.getElementById(id)?.addEventListener("input", updateProfilePreview);
-    document.getElementById(id)?.addEventListener("change", updateProfilePreview);
-});
+/* =========================================================
+   ROLE-AWARE FIELDS
+========================================================= */
 
-document.getElementById("emailNotifications").addEventListener("change", updateProfilePreview);
-document.getElementById("researchTips").addEventListener("change", updateProfilePreview);
-
-function showMessage(element, message, type = "secondary") {
-    element.textContent = message;
-    element.className = `small mt-3 mb-0 text-${type}`;
+function syncRoleFields() {
+    const student = isStudent();
+    $("studentIdField").hidden = !student;
+    $("studyLevelField").hidden = !student;
+    $("professionFields").hidden = student;
+    $("universityLabel").textContent = student ? "University / institution" : "Organization / institution";
 }
+
+function updateBioCount() {
+    $("bioCount").textContent = $("bio").value.length;
+}
+
+/* =========================================================
+   PREVIEW (live while typing, authoritative after saving)
+========================================================= */
+
+function roleBadge(form) {
+    if (form.occupation_type === "student") {
+        return form.study_level ? `Student · ${form.study_level}` : "Student";
+    }
+    const base = ROLE_LABELS[form.occupation_type] || "Member";
+    return form.occupation_title ? `${form.occupation_title}` : base;
+}
+
+function completeness(form) {
+    const checks = [
+        ["name", form.full_name],
+        ["email", form.email],
+        ["institution", form.university],
+        ["department", form.department],
+        form.occupation_type === "student"
+            ? ["student ID", form.student_id]
+            : ["job title", form.occupation_title],
+        ["about me", form.bio]
+    ];
+    const done = checks.filter(([, value]) => value).length;
+    return { percent: Math.round((done / checks.length) * 100), missing: checks.filter(([, value]) => !value).map(([name]) => name) };
+}
+
+function updatePreview() {
+    const form = readForm();
+    $("profileNamePreview").textContent = form.full_name || "Add your name";
+    $("profileEmailPreview").textContent = form.email || "No email address yet";
+    $("profileIdentityBadge").textContent = roleBadge(form);
+    $("profileOrgPreview").textContent = [form.university, form.department].filter(Boolean).join(" · ");
+
+    if (!pendingAvatar && !(originalProfile && originalProfile.avatar_url)) {
+        window.ResearchMateAvatar.apply($("avatarPreview"), { full_name: form.full_name, username: originalProfile && originalProfile.username });
+    }
+
+    const result = completeness(form);
+    $("completenessValue").textContent = `${result.percent}%`;
+    $("completenessBar").style.width = `${result.percent}%`;
+    $("completenessHint").textContent = result.missing.length
+        ? `Still to add: ${result.missing.join(", ")}.`
+        : "Your profile is complete.";
+
+    $("unsavedNote").hidden = !hasUnsavedChanges();
+}
+
+function hasUnsavedChanges() {
+    if (!originalProfile) return false;
+    const form = readForm();
+    return Object.keys(FIELD_IDS).some(key => (form[key] || "") !== (originalProfile[key] || ""));
+}
+
+function formatMonth(iso) {
+    const date = new Date(iso);
+    return Number.isNaN(date.getTime()) ? "–" : date.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+}
+
+/* Called with the server's copy of the profile. */
+function showProfile(profile) {
+    originalProfile = profile;
+    fillForm(profile);
+    $("usernameBadge").textContent = profile.username || "–";
+    $("memberSince").textContent = profile.created_at ? formatMonth(profile.created_at) : "–";
+    $("avatarRemove").hidden = !profile.avatar_url;
+    updatePreview();
+    window.ResearchMateAvatar.apply($("avatarPreview"), profile);
+    window.dispatchEvent(new CustomEvent("rm:profile", { detail: profile }));
+}
+
+/* =========================================================
+   LOAD
+========================================================= */
 
 async function loadProfile() {
-    showMessage(profileMessage, "Loading your profile...");
     try {
         const response = await authenticatedRequest(`${API_BASE_URL}/profile/`);
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.detail || "Unable to load profile information.");
-
-        originalProfile = { ...DEFAULT_PROFILE, ...data };
-        setProfileForm(originalProfile);
-        showMessage(profileMessage, "Profile loaded successfully.", "success");
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(errorText(data, "Unable to load your profile."));
+        showProfile(data);
     } catch (error) {
         console.error("Profile loading error:", error);
-        showMessage(profileMessage, error.message || "Unable to load your profile.", "danger");
+        $("profileNamePreview").textContent = "Couldn't load your profile";
+        $("profileEmailPreview").textContent = "Check that the server is running, then refresh.";
+        ui().toast(error.message || "Unable to load your profile.", "error", "Profile unavailable");
     }
 }
 
-profileForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (!profileForm.reportValidity()) return;
+/* =========================================================
+   SAVE PERSONAL INFORMATION
+========================================================= */
 
-    const profileData = getFormProfile();
-    saveProfileButton.disabled = true;
-    saveProfileButton.textContent = "Saving...";
-    showMessage(profileMessage, "Updating your profile...");
+async function saveProfile(event) {
+    event.preventDefault();
+    setFieldError("emailError", "");
+
+    const data = readForm();
+
+    if (!data.full_name) {
+        ui().toast("Add your name so it shows up on your profile.", "warning", "Name needed");
+        $("fullName").focus();
+        return;
+    }
+    if (!data.email || !$("email").checkValidity()) {
+        setFieldError("emailError", "Enter a valid email address.");
+        $("email").focus();
+        return;
+    }
+
+    const button = $("saveProfileButton");
+    ui().setLoading(button, true, "Saving...");
 
     try {
         const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, {
             method: "PATCH",
-            body: JSON.stringify(profileData)
+            body: JSON.stringify(data)
         });
-        const data = await response.json().catch(() => ({}));
+        const saved = await readJson(response);
+
         if (!response.ok) {
-            const message = Object.values(data).flat().join(" ");
-            throw new Error(message || "Unable to update your profile.");
+            if (saved.email) setFieldError("emailError", [].concat(saved.email).join(" "));
+            throw new Error(errorText(saved, "Unable to update your profile."));
         }
 
-        originalProfile = { ...DEFAULT_PROFILE, ...data };
-        setProfileForm(originalProfile);
-        showMessage(profileMessage, "All profile fields have been saved successfully.", "success");
+        showProfile(saved);
+        ui().toast("Your changes are saved and now show everywhere.", "success", "Profile updated");
     } catch (error) {
         console.error("Profile update error:", error);
-        showMessage(profileMessage, error.message || "Unable to update your profile.", "danger");
+        ui().toast(error.message, "error", "Couldn't save your profile");
     } finally {
-        saveProfileButton.disabled = false;
-        saveProfileButton.textContent = "Save Changes";
+        ui().setLoading(button, false);
     }
-});
+}
 
-profileForm.addEventListener("reset", () => {
-    setTimeout(() => {
-        setProfileForm(originalProfile);
-        showMessage(profileMessage, "Form restored to the last saved information.");
-    }, 0);
-});
+async function discardChanges() {
+    if (!hasUnsavedChanges()) {
+        ui().toast("There's nothing to discard.", "info");
+        return;
+    }
+    const confirmed = await ui().confirm({
+        title: "Discard your changes?",
+        message: "The form goes back to your last saved information.",
+        confirmText: "Discard changes",
+        cancelText: "Keep editing",
+        tone: "danger"
+    });
+    if (confirmed) {
+        setFieldError("emailError", "");
+        showProfile(originalProfile);
+    }
+}
 
-document.getElementById("savePreferences").addEventListener("click", async () => {
-    const preferences = {
-        email_notifications: document.getElementById("emailNotifications").checked,
-        research_tips: document.getElementById("researchTips").checked
-    };
-    const button = document.getElementById("savePreferences");
-    button.disabled = true;
+/* =========================================================
+   PREFERENCES
+========================================================= */
+
+async function savePreferences() {
+    const button = $("savePreferences");
+    ui().setLoading(button, true, "Saving...");
     try {
         const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, {
             method: "PATCH",
-            body: JSON.stringify(preferences)
+            body: JSON.stringify({
+                email_notifications: $("emailNotifications").checked,
+                research_tips: $("researchTips").checked
+            })
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(Object.values(data).flat().join(" ") || "Unable to save preferences.");
-        originalProfile = { ...originalProfile, ...data };
-        document.getElementById("emailNotifications").checked = originalProfile.email_notifications !== false;
-        document.getElementById("researchTips").checked = originalProfile.research_tips !== false;
-        showMessage(preferencesMessage, "Preferences saved successfully.", "success");
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(errorText(data, "Unable to save preferences."));
+        originalProfile = { ...originalProfile, email_notifications: data.email_notifications, research_tips: data.research_tips };
+        ui().toast("Your preferences are saved.", "success", "Preferences updated");
     } catch (error) {
-        showMessage(preferencesMessage, error.message || "Unable to save preferences.", "danger");
+        ui().toast(error.message, "error", "Couldn't save preferences");
     } finally {
-        button.disabled = false;
+        ui().setLoading(button, false);
+    }
+}
+
+/* =========================================================
+   PASSWORD
+========================================================= */
+
+async function changePassword(event) {
+    event.preventDefault();
+    setFieldError("currentPasswordError", "");
+    setFieldError("newPasswordError", "");
+
+    const current = $("currentPassword").value;
+    const next = $("newPassword").value;
+    const confirm = $("confirmPassword").value;
+
+    if (!current || !next || !confirm) {
+        ui().toast("Fill in all three password fields.", "warning", "Missing details");
+        return;
+    }
+    if (next.length < 8) {
+        setFieldError("newPasswordError", "Use at least 8 characters.");
+        return;
+    }
+    if (next !== confirm) {
+        setFieldError("newPasswordError", "The new passwords don't match.");
+        return;
+    }
+
+    const button = $("changePasswordButton");
+    ui().setLoading(button, true, "Updating...");
+    try {
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/change-password/`, {
+            method: "POST",
+            body: JSON.stringify({ current_password: current, new_password: next })
+        });
+        const data = await readJson(response);
+        if (!response.ok) {
+            if (data.current_password) setFieldError("currentPasswordError", [].concat(data.current_password).join(" "));
+            if (data.new_password) setFieldError("newPasswordError", [].concat(data.new_password).join(" "));
+            throw new Error(errorText(data, "Unable to update your password."));
+        }
+        $("passwordForm").reset();
+        ui().toast("Use your new password the next time you log in.", "success", "Password updated");
+    } catch (error) {
+        ui().toast(error.message, "error", "Couldn't update the password");
+    } finally {
+        ui().setLoading(button, false);
+    }
+}
+
+/* =========================================================
+   PROFILE PICTURE
+========================================================= */
+
+const AVATAR_SIZE = 512;
+
+/* Center-crop to a square and shrink, so uploads are small and always the same shape. */
+function prepareAvatar(file) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = () => {
+            const side = Math.min(image.naturalWidth, image.naturalHeight);
+            const size = Math.min(AVATAR_SIZE, side);
+            const canvas = document.createElement("canvas");
+            canvas.width = canvas.height = size;
+            const context = canvas.getContext("2d");
+            context.drawImage(
+                image,
+                (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side,
+                0, 0, size, size
+            );
+            URL.revokeObjectURL(url);
+            const keepAlpha = file.type === "image/png" || file.type === "image/webp";
+            canvas.toBlob(
+                blob => blob ? resolve(blob) : reject(new Error("The picture could not be processed.")),
+                keepAlpha ? "image/png" : "image/jpeg",
+                0.9
+            );
+        };
+        image.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error("That file isn't a picture we can read."));
+        };
+        image.src = url;
+    });
+}
+
+function clearPendingAvatar() {
+    if (pendingAvatar) URL.revokeObjectURL(pendingAvatar.previewUrl);
+    pendingAvatar = null;
+    $("avatarFile").value = "";
+    $("avatarActions").hidden = true;
+    $("avatarRemove").hidden = !(originalProfile && originalProfile.avatar_url);
+    if (originalProfile) window.ResearchMateAvatar.apply($("avatarPreview"), originalProfile);
+}
+
+async function chooseAvatar() {
+    const file = $("avatarFile").files && $("avatarFile").files[0];
+    if (!file) return;
+
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+        ui().toast("Choose a JPG, PNG, WebP or GIF picture.", "warning", "Unsupported file");
+        $("avatarFile").value = "";
+        return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+        ui().toast("Choose a picture smaller than 15 MB.", "warning", "Picture too large");
+        $("avatarFile").value = "";
+        return;
+    }
+
+    try {
+        const blob = await prepareAvatar(file);
+        if (pendingAvatar) URL.revokeObjectURL(pendingAvatar.previewUrl);
+        pendingAvatar = { blob, previewUrl: URL.createObjectURL(blob) };
+        const preview = $("avatarPreview");
+        preview.style.backgroundImage = `url("${pendingAvatar.previewUrl}")`;
+        preview.classList.add("has-image");
+        preview.textContent = "";
+        $("avatarActions").hidden = false;
+        $("avatarRemove").hidden = true;
+    } catch (error) {
+        ui().toast(error.message, "error", "Couldn't use that picture");
+        clearPendingAvatar();
+    }
+}
+
+async function saveAvatar() {
+    if (!pendingAvatar) return;
+    const button = $("avatarSave");
+    ui().setLoading(button, true, "Uploading...");
+
+    const form = new FormData();
+    form.append("avatar", pendingAvatar.blob, pendingAvatar.blob.type === "image/png" ? "avatar.png" : "avatar.jpg");
+
+    try {
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, { method: "PATCH", body: form });
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(errorText(data, "Unable to upload your picture."));
+
+        URL.revokeObjectURL(pendingAvatar.previewUrl);
+        pendingAvatar = null;
+        $("avatarFile").value = "";
+        $("avatarActions").hidden = true;
+        showProfile({ ...originalProfile, ...data });
+        ui().toast("Your new picture is live.", "success", "Profile picture updated");
+    } catch (error) {
+        console.error("Avatar upload error:", error);
+        ui().toast(error.message, "error", "Couldn't upload the picture");
+    } finally {
+        ui().setLoading(button, false);
+    }
+}
+
+async function removeAvatar() {
+    const confirmed = await ui().confirm({
+        title: "Remove your profile picture?",
+        message: "Your initials will be shown instead. You can add a picture again any time.",
+        confirmText: "Remove picture",
+        tone: "danger"
+    });
+    if (!confirmed) return;
+
+    try {
+        const response = await authenticatedRequest(`${API_BASE_URL}/profile/`, {
+            method: "PATCH",
+            body: JSON.stringify({ remove_avatar: true })
+        });
+        const data = await readJson(response);
+        if (!response.ok) throw new Error(errorText(data, "Unable to remove your picture."));
+        showProfile({ ...originalProfile, ...data });
+        ui().toast("Your picture was removed.", "success", "Picture removed");
+    } catch (error) {
+        ui().toast(error.message, "error", "Couldn't remove the picture");
+    }
+}
+
+/* =========================================================
+   WIRING
+========================================================= */
+
+Object.values(FIELD_IDS).forEach(id => {
+    $(id).addEventListener("input", updatePreview);
+    $(id).addEventListener("change", updatePreview);
+});
+$("occupationType").addEventListener("change", () => { syncRoleFields(); updatePreview(); });
+$("bio").addEventListener("input", updateBioCount);
+$("email").addEventListener("input", () => setFieldError("emailError", ""));
+
+$("profileForm").addEventListener("submit", saveProfile);
+$("resetProfileButton").addEventListener("click", discardChanges);
+$("savePreferences").addEventListener("click", savePreferences);
+$("passwordForm").addEventListener("submit", changePassword);
+$("avatarFile").addEventListener("change", chooseAvatar);
+$("avatarSave").addEventListener("click", saveAvatar);
+$("avatarCancel").addEventListener("click", clearPendingAvatar);
+$("avatarRemove").addEventListener("click", removeAvatar);
+
+window.addEventListener("beforeunload", event => {
+    if (hasUnsavedChanges() || pendingAvatar) {
+        event.preventDefault();
+        event.returnValue = "";
     }
 });
 

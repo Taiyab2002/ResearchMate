@@ -2,41 +2,61 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Research Studio | ResearchMate</title>
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="ui-feedback.css">
-<link rel="stylesheet" href="premium-polish.css">
-<link rel="stylesheet" href="research-studio.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Research Studio | ResearchMate</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="ui-feedback.css">
+    <link rel="stylesheet" href="design-system.css">
+    <link rel="stylesheet" href="design-system-pages.css">
+    <script src="theme.js"></script>
+    <script src="fx.js"></script>
+    <script src="api-config.js"></script>
 </head>
 <body class="dashboard-body">
+    <a class="skip-link" href="#main">Skip to content</a>
 <div class="dashboard-layout">
 
 <aside class="sidebar">
-<a href="dashboard.html" class="sidebar-brand"><span class="brand-icon">R</span><span>ResearchMate</span></a>
-<p class="sidebar-label">WORKSPACE</p>
-<nav class="sidebar-nav">
-<a href="dashboard.html" class="nav-link"><span>▦</span> Dashboard</a>
-<a href="projects.html" class="nav-link"><span>▤</span> My Projects</a>
-<a href="papers.html" class="nav-link"><span>▧</span> Paper Library</a>
-<a href="notes.html" class="nav-link"><span>▣</span> Research Notes</a>
-<a href="citations.html" class="nav-link"><span>≡</span> Citations</a>
-<a href="ai-tools.html" class="nav-link"><span>✧</span> AI Research Tools</a>
-<a href="research-studio.html" class="nav-link active"><span>✦</span> Research Studio</a>
-</nav>
-<div class="sidebar-bottom">
-<p>Make research move.</p>
-<small>Plan, compare, and organize your ideas.</small>
-</div>
-</aside>
+            <a href="dashboard.html" class="sidebar-brand">
+                <span class="brand-icon" aria-hidden="true">R</span>
+                <span>ResearchMate</span>
+            </a>
+            <p class="sidebar-label">Workspace</p>
+            <nav class="sidebar-nav" aria-label="Main">
+                <a href="dashboard.html" class="nav-link">
+                    <span aria-hidden="true">▦</span> Dashboard
+                </a>
+                <a href="projects.html" class="nav-link">
+                    <span aria-hidden="true">▤</span> My Projects
+                </a>
+                <a href="papers.html" class="nav-link">
+                    <span aria-hidden="true">▧</span> Paper Library
+                </a>
+                <a href="notes.html" class="nav-link">
+                    <span aria-hidden="true">▣</span> Research Notes
+                </a>
+                <a href="citations.html" class="nav-link">
+                    <span aria-hidden="true">≡</span> Citations
+                </a>
+                <a href="ai-tools.html" class="nav-link">
+                    <span aria-hidden="true">✧</span> AI Research Tools
+                </a>
+                <a href="research-studio.html" class="nav-link active" aria-current="page">
+                    <span aria-hidden="true">✦</span> Research Studio
+                </a>
+            </nav>
+            <div class="sidebar-bottom">
+                <p>Organize your ideas.</p>
+                <small>Build better research with ResearchMate.</small>
+            </div>
+        </aside>
 
-<main class="dashboard-main rm-studio-main">
+<main class="dashboard-main rm-studio-main" id="main">
 
 <header class="dashboard-header rm-studio-header">
 <div>
-<p class="eyebrow">YOUR RESEARCH WORKBENCH</p>
 <h1>Research Studio</h1>
 <p class="dashboard-subtitle">Eight practical tools. One focused workspace.</p>
 </div>
@@ -45,8 +65,8 @@
 
 <section class="rm-studio-hero content-card">
 <div>
-<span class="rm-studio-kicker">RESEARCHMATE · STUDIO</span>
-<h2>Turn research into a clear next step.</h2>
+<h2 class="rm-studio-hero-title">Your research, in motion.</h2>
+<p class="rm-studio-hero-lead">Turn research into a clear next step.</p>
 <p>Track progress, compare papers, organize evidence, and keep your research workflow moving.</p>
 </div>
 <div class="rm-studio-hero-stat">
@@ -57,39 +77,39 @@
 </section>
 
 <!-- Project Selector -->
-<section class="content-card" style="margin:18px 0;padding:20px;">
+<section class="content-card rm-project-context">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">WORKSPACE CONTEXT</p>
-<h2 style="margin-bottom:5px;">Select Research Project</h2>
+<p class="eyebrow">Workspace context</p>
+<h2>Select Research Project</h2>
 <p>Choose a project to load its milestones and literature matrix.</p>
 </div>
 <span class="rm-chip">Project workspace</span>
 </div>
-<label for="studioProjectSelect" style="display:block;margin-top:12px;">
+<label for="studioProjectSelect" class="rm-project-label">
 <strong>Active project</strong>
-<select id="studioProjectSelect" class="form-select" style="max-width:520px;margin-top:8px;">
+<select id="studioProjectSelect" class="form-select rm-project-select">
 <option value="">Loading your projects...</option>
 </select>
 </label>
-<p id="studioProjectStatus" class="rm-note" aria-live="polite" style="margin-top:10px;">Loading projects...</p>
+<p id="studioProjectStatus" class="rm-note rm-project-status" aria-live="polite">Loading projects...</p>
 </section>
 
-<nav class="rm-feature-nav" aria-label="Research tools">
-<button class="rm-feature-tab active" data-panel="progress">01 · Progress</button>
-<button class="rm-feature-tab" data-panel="compare">02 · Compare papers</button>
-<button class="rm-feature-tab" data-panel="chat">03 · Ask papers</button>
-<button class="rm-feature-tab" data-panel="matrix">04 · Review matrix</button>
-<button class="rm-feature-tab" data-panel="citation">05 · Citation builder</button>
-<button class="rm-feature-tab" data-panel="workflow">06 · Workflow board</button>
-<button class="rm-feature-tab" data-panel="timeline">07 · Timeline</button>
-<button class="rm-feature-tab" data-panel="topics">08 · Topic explorer</button>
+<nav class="rm-feature-nav" role="tablist" aria-label="Research tools">
+<button class="rm-feature-tab active" id="tab-progress" type="button" role="tab" aria-controls="panel-progress" aria-selected="true" tabindex="0" data-panel="progress">Progress</button>
+<button class="rm-feature-tab" id="tab-compare" type="button" role="tab" aria-controls="panel-compare" aria-selected="false" tabindex="-1" data-panel="compare">Compare papers</button>
+<button class="rm-feature-tab" id="tab-chat" type="button" role="tab" aria-controls="panel-chat" aria-selected="false" tabindex="-1" data-panel="chat">Ask papers</button>
+<button class="rm-feature-tab" id="tab-matrix" type="button" role="tab" aria-controls="panel-matrix" aria-selected="false" tabindex="-1" data-panel="matrix">Review matrix</button>
+<button class="rm-feature-tab" id="tab-citation" type="button" role="tab" aria-controls="panel-citation" aria-selected="false" tabindex="-1" data-panel="citation">Citation builder</button>
+<button class="rm-feature-tab" id="tab-workflow" type="button" role="tab" aria-controls="panel-workflow" aria-selected="false" tabindex="-1" data-panel="workflow">Workflow board</button>
+<button class="rm-feature-tab" id="tab-timeline" type="button" role="tab" aria-controls="panel-timeline" aria-selected="false" tabindex="-1" data-panel="timeline">Timeline</button>
+<button class="rm-feature-tab" id="tab-topics" type="button" role="tab" aria-controls="panel-topics" aria-selected="false" tabindex="-1" data-panel="topics">Topic explorer</button>
 </nav>
 
-<section class="rm-feature-panel active" id="panel-progress">
+<section class="rm-feature-panel active" id="panel-progress" role="tabpanel" aria-labelledby="tab-progress" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">01 / PLAN & MEASURE</p>
+<p class="eyebrow">Plan & measure</p>
 <h2>Research Progress Tracker</h2>
 <p>Break a large project into visible milestones.</p>
 </div>
@@ -108,10 +128,10 @@
 <div id="milestoneList" class="rm-item-list"></div>
 </section>
 
-<section class="rm-feature-panel" id="panel-compare">
+<section class="rm-feature-panel" id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">02 / EVALUATE EVIDENCE</p>
+<p class="eyebrow">Evaluate evidence</p>
 <h2>Paper Comparison Studio</h2>
 <p>Compare research papers side by side using the fields you care about.</p>
 </div>
@@ -132,10 +152,10 @@
 <p class="rm-note">Start with sample rows or replace them with information from your selected papers.</p>
 </section>
 
-<section class="rm-feature-panel" id="panel-chat">
+<section class="rm-feature-panel" id="panel-chat" role="tabpanel" aria-labelledby="tab-chat" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">03 / EXPLORE YOUR SOURCES</p>
+<p class="eyebrow">Explore your sources</p>
 <h2>Ask Your Papers</h2>
 <p>Ask questions using the extracted text of your uploaded research papers.</p>
 </div>
@@ -173,10 +193,10 @@
 </div>
 </section>
 
-<section class="rm-feature-panel" id="panel-matrix">
+<section class="rm-feature-panel" id="panel-matrix" role="tabpanel" aria-labelledby="tab-matrix" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">04 / SYNTHESIZE LITERATURE</p>
+<p class="eyebrow">Synthesize literature</p>
 <h2>Literature Review Matrix</h2>
 <p>Keep study objectives, methods, findings, and gaps in one structured view.</p>
 </div>
@@ -212,10 +232,10 @@
 </div>
 </section>
 
-<section class="rm-feature-panel" id="panel-citation">
+<section class="rm-feature-panel" id="panel-citation" role="tabpanel" aria-labelledby="tab-citation" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">05 / CITE CONSISTENTLY</p>
+<p class="eyebrow">Cite consistently</p>
 <h2>Smart Citation Builder</h2>
 <p>Generate a formatted citation from source metadata and copy it into your work.</p>
 </div>
@@ -254,10 +274,10 @@
 </div>
 </section>
 
-<section class="rm-feature-panel" id="panel-workflow">
+<section class="rm-feature-panel" id="panel-workflow" role="tabpanel" aria-labelledby="tab-workflow" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">06 / KEEP MOMENTUM</p>
+<p class="eyebrow">Keep momentum</p>
 <h2>Research Workflow Board</h2>
 <p>Capture tasks, set priorities, and move work through your research pipeline.</p>
 </div>
@@ -289,10 +309,10 @@
 </div>
 </section>
 
-<section class="rm-feature-panel" id="panel-timeline">
+<section class="rm-feature-panel" id="panel-timeline" role="tabpanel" aria-labelledby="tab-timeline" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">07 / PLAN AHEAD</p>
+<p class="eyebrow">Plan ahead</p>
 <h2>Research Timeline & Reminders</h2>
 <p>Keep deadlines and research events visible in one timeline.</p>
 </div>
@@ -312,10 +332,10 @@
 <p class="rm-note">These are in-app timeline entries. Notifications while the site is closed need a separate notification/service setup.</p>
 </section>
 
-<section class="rm-feature-panel" id="panel-topics">
+<section class="rm-feature-panel" id="panel-topics" role="tabpanel" aria-labelledby="tab-topics" tabindex="0">
 <div class="rm-section-head">
 <div>
-<p class="eyebrow">08 / MAP THE FIELD</p>
+<p class="eyebrow">Map the field</p>
 <h2>Topic Explorer & Research Gap Finder</h2>
 <p>Map related topics and record questions worth investigating.</p>
 </div>
@@ -358,9 +378,9 @@
 <footer class="rm-studio-footer">Research Studio · Project data is synchronized with your ResearchMate account. Comparison and topic maps remain browser-based.</footer>
 </main>
 </div>
-
-<script src="theme.js"></script>
 <script src="ui-feedback.js"></script>
 <script src="research-studio.js"></script>
+<script src="user-chip.js"></script>
+<script src="app-shell.js"></script>
 </body>
 </html>
