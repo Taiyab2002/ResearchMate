@@ -5,7 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | ResearchMate</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="ui-feedback.css">
     <link rel="stylesheet" href="design-system.css">
@@ -33,31 +34,31 @@
         <nav class="sidebar-nav">
 
             <a href="dashboard.html" class="nav-link active" aria-current="page">
-                <span>â–¦</span> Dashboard
+                <span aria-hidden="true">▦</span> Dashboard
             </a>
 
             <a href="projects.html" class="nav-link">
-                <span>â–¤</span> My Projects
+                <span aria-hidden="true">▤</span> My Projects
             </a>
 
             <a href="papers.html" class="nav-link">
-                <span>â–§</span> Paper Library
+                <span aria-hidden="true">▧</span> Paper Library
             </a>
 
             <a href="notes.html" class="nav-link">
-                <span>â–£</span> Research Notes
+                <span aria-hidden="true">▣</span> Research Notes
             </a>
 
             <a href="citations.html" class="nav-link">
-                <span>â‰¡</span> Citations
+                <span aria-hidden="true">≡</span> Citations
             </a>
 
             <a href="ai-tools.html" class="nav-link">
-                <span>âœ§</span> AI Research Tools
+                <span aria-hidden="true">✧</span> AI Research Tools
             </a>
 
             <a href="research-studio.html" class="nav-link">
-                <span>âœ¦</span> Research Studio
+                <span aria-hidden="true">✦</span> Research Studio
             </a>
 
         </nav>
@@ -76,8 +77,6 @@
         <header class="dashboard-header">
 
             <div>
-
-
                 <h1>Your <span class="mark">research</span>, in one place</h1>
 
                 <p class="dashboard-subtitle">
@@ -106,7 +105,7 @@
                         <small>ResearchMate User</small>
                     </span>
 
-                    <span class="profile-chevron" aria-hidden="true">â–¼</span>
+                    <span class="profile-chevron" aria-hidden="true">▼</span>
 
                 </button>
 
@@ -147,7 +146,7 @@
                         class="profile-dropdown-item"
                         role="menuitem"
                     >
-                        <span class="menu-icon">â™™</span>
+                        <span class="menu-icon" aria-hidden="true">◉</span>
                         <span>My Profile</span>
                     </a>
 
@@ -161,7 +160,7 @@
                         id="logoutButton"
                         role="menuitem"
                     >
-                        <span class="menu-icon">â†ª</span>
+                        <span class="menu-icon" aria-hidden="true">↪</span>
                         <span>Sign Out</span>
                     </a>
 
@@ -176,30 +175,30 @@
         <section class="stats-grid">
 
             <article class="stat-card">
-                <div class="stat-icon blue">â–¦</div>
+                <div class="stat-icon blue" aria-hidden="true">▦</div>
                 <p>Active Projects</p>
-                <h2 id="activeProjectsCount">â€“</h2>
+                <h2 id="activeProjectsCount">–</h2>
                 <small>Projects not yet completed</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon purple">â–¤</div>
+                <div class="stat-icon purple" aria-hidden="true">▤</div>
                 <p>Saved Papers</p>
-                <h2 id="savedPapersCount">â€“</h2>
+                <h2 id="savedPapersCount">–</h2>
                 <small>Academic papers in your library</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon green">âœ“</div>
+                <div class="stat-icon green" aria-hidden="true">✓</div>
                 <p>Completed Tasks</p>
-                <h2 id="completedTasksCount">â€“</h2>
+                <h2 id="completedTasksCount">–</h2>
                 <small id="completedTasksNote">Done in Research Studio</small>
             </article>
 
             <article class="stat-card">
-                <div class="stat-icon orange">âœ§</div>
+                <div class="stat-icon orange" aria-hidden="true">✧</div>
                 <p>Research Notes</p>
-                <h2 id="notesCount">â€“</h2>
+                <h2 id="notesCount">–</h2>
                 <small>Notes in your workspace</small>
             </article>
 
@@ -275,7 +274,7 @@
                     <p>Across your research projects</p>
                 </div>
 
-                <strong id="overallProgress">â€“</strong>
+                <strong id="overallProgress">–</strong>
 
             </div>
 
@@ -294,7 +293,7 @@
 
 
         <footer class="dashboard-footer">
-            ResearchMate Â· AI-assisted research, organized your way.
+            ResearchMate · AI-assisted research, organized your way.
         </footer>
 
     </main>
@@ -374,8 +373,6 @@
        LOAD USER PROFILE FROM BACKEND
     ========================================= */
 
-    /* Header name, email and picture come from the profile API, so edits made on the
-       Profile page show up here as soon as they are saved. */
     function showHeaderProfile(profile) {
 
         const displayName = profile.full_name || profile.username || "My Account";
@@ -389,6 +386,7 @@
             window.ResearchMateAvatar.apply(document.getElementById(id), profile);
         });
     }
+
 
     async function loadDashboardProfile() {
 
@@ -416,6 +414,7 @@
             document.getElementById("dropdownEmail").textContent = "ResearchMate User";
         }
     }
+
 
     window.addEventListener("rm:profile", event => showHeaderProfile(event.detail));
 
