@@ -55,3 +55,24 @@ python manage.py send_research_reminders --dry-run
 6. Milestone progress is calculated from completed milestones; avoid relying on a separate manually edited progress value once milestones are used.
 7. Treat AI endpoint `method` and `notice` fields as important: without provider credentials results are extractive/heuristic; provider outputs and gap ideas still must not be displayed as verified research claims.
 8. Test registration/login, account switching, create/update/delete for each page, refresh persistence, PDF upload/download, and cross-user isolation in the browser.
+
+
+## Integration hardening pass (source-reviewed and prepared)
+
+Changes applied to this working copy:
+- Added PostgreSQL selection through `DATABASE_URL` using `dj-database-url` and `psycopg`; SQLite remains the local-development fallback only.
+- Production settings now fail fast if `DJANGO_DEBUG=False` is used without a non-default `DJANGO_SECRET_KEY`, explicit `ALLOWED_HOSTS`, and `DATABASE_URL`.
+- Made CORS and CSRF trusted origins environment-driven; added production HTTPS, secure cookie, HSTS, and proxy SSL settings.
+- Added `MEDIA_ROOT` override for a Render Persistent Disk mount.
+- Added `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, and `OPENROUTER_BASE_URL` support while retaining legacy AI variable names.
+- Added project filtering to Research Events.
+- Changed `/api/health/` to a public, minimal health response that does not disclose the authenticated username.
+- Added regression tests for event filtering and the public health endpoint.
+- Added `env.example` and updated setup / deployment documentation.
+
+Verification in this environment:
+- Python source compilation: passed (`compileall`).
+- Django system checks, migrations, and API tests: NOT RUN; Django/DRF and PostgreSQL packages are not installed in this execution environment, and package installation failed because network/DNS access is unavailable.
+- Live OpenRouter request, Render PostgreSQL connection, persistent disk, SMTP, OCR, and browser integration: NOT RUN; these require external credentials/services and a deployment/browser environment.
+
+Before deployment, configure the Render environment variables from `env.example`, create a fresh PostgreSQL database, mount a persistent disk and set `MEDIA_ROOT`, then run migrations and the complete test suite in the deployment build environment.

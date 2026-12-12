@@ -1,10 +1,10 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-from .views import (RegisterView, ProfileView, LogoutView, ProjectViewSet, PaperViewSet,
+from .views import (RegisterView, ProfileView, ProfileAvatarView, ChangePasswordView, PasswordResetRequestView, PasswordResetConfirmView, LogoutView, ProjectViewSet, PaperViewSet,
     NoteViewSet, CitationViewSet, MilestoneViewSet, ResearchConversationViewSet,
     LiteratureMatrixEntryViewSet, ResearchTaskViewSet, ResearchEventViewSet,
-    PDFUploadViewSet, SummarizeView, KeywordsView, TopicSuggestionsView,
+    PDFUploadViewSet, ResearchTopicViewSet, ComparisonEntryViewSet, SummarizeView, KeywordsView, TopicSuggestionsView,
     TopicGapView, api_health)
 
 router=DefaultRouter()
@@ -18,6 +18,8 @@ router.register('literature-matrix',LiteratureMatrixEntryViewSet,basename='liter
 router.register('tasks',ResearchTaskViewSet,basename='research-task')
 router.register('events',ResearchEventViewSet,basename='research-event')
 router.register('uploads',PDFUploadViewSet,basename='paper-upload')
+router.register('topics',ResearchTopicViewSet,basename='research-topic')
+router.register('comparison',ComparisonEntryViewSet,basename='comparison-entry')
 
 urlpatterns=[
     path('health/',api_health,name='api-health'),
@@ -26,6 +28,10 @@ urlpatterns=[
     path('token/refresh/',TokenRefreshView.as_view(),name='token-refresh'),
     path('logout/',LogoutView.as_view(),name='logout'),
     path('profile/',ProfileView.as_view(),name='profile'),
+    path('profile/avatar/',ProfileAvatarView.as_view(),name='profile-avatar'),
+    path('profile/change-password/',ChangePasswordView.as_view(),name='profile-change-password'),
+    path('password-reset/',PasswordResetRequestView.as_view(),name='password-reset'),
+    path('password-reset/confirm/',PasswordResetConfirmView.as_view(),name='password-reset-confirm'),
     path('ai/summarize/',SummarizeView.as_view(),name='ai-summarize'),
     path('ai/keywords/',KeywordsView.as_view(),name='ai-keywords'),
     path('ai/topic-suggestions/',TopicSuggestionsView.as_view(),name='ai-topic-suggestions'),

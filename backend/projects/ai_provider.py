@@ -21,8 +21,8 @@ class AIProviderError(Exception):
 
 def is_configured():
     return bool(
-        os.environ.get("AI_API_KEY", "").strip()
-        and os.environ.get("AI_MODEL", "").strip()
+        (os.environ.get("OPENROUTER_API_KEY") or os.environ.get("AI_API_KEY", "")).strip()
+        and (os.environ.get("OPENROUTER_MODEL") or os.environ.get("AI_MODEL", "")).strip()
     )
 
 
@@ -30,17 +30,18 @@ def chat(
     prompt,
     system="You are ResearchMate, a careful academic research assistant."
 ):
-    api_key = os.environ.get("AI_API_KEY", "").strip()
+    api_key = (os.environ.get("OPENROUTER_API_KEY") or os.environ.get("AI_API_KEY", "")).strip()
 
     if not api_key:
-        raise AIProviderError("AI_API_KEY is not configured.")
+        raise AIProviderError("OPENROUTER_API_KEY is not configured (AI_API_KEY is accepted for legacy setups).")
 
-    endpoint = os.environ.get(
-        "AI_API_BASE_URL",
-        "https://openrouter.ai/api/v1/chat/completions"
+    endpoint = (
+        os.environ.get("OPENROUTER_BASE_URL")
+        or os.environ.get("AI_API_BASE_URL")
+        or "https://openrouter.ai/api/v1/chat/completions"
     ).strip()
 
-    model = os.environ.get("AI_MODEL", "openrouter/free").strip()
+    model = (os.environ.get("OPENROUTER_MODEL") or os.environ.get("AI_MODEL") or "openrouter/free").strip()
 
     payload = {
         "model": model,
@@ -54,7 +55,7 @@ def chat(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:5500",
+        "HTTP-Referer": os.environ.get("OPENROUTER_SITE_URL", "https://researchmate.app"),
         "X-Title": "ResearchMate",
     }
 
@@ -65,7 +66,10 @@ def chat(
         method="POST",
     )
 
-    timeout = int(os.environ.get("AI_REQUEST_TIMEOUT", "60"))
+    try:
+        timeout = int(os.environ.get("AI_REQUEST_TIMEOUT", "45"))
+    except (TypeError, ValueError):
+        timeout = 45
 
     try:
         with urllib.request.urlopen(
@@ -96,7 +100,7 @@ def chat(
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
             raise AIProviderError(
-                "AI provider authentication failed. Check AI_API_KEY."
+                "AI provider authentication failed. Check OPENROUTER_API_KEY."
             ) from None
 
         if exc.code == 429:

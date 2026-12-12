@@ -1,5 +1,14 @@
+import os
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import User
+
+
+def avatar_upload_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    return f"avatars/{instance.user_id}/{uuid.uuid4().hex}{ext}"
+
 
 
 class Project(models.Model):
@@ -18,10 +27,14 @@ class Project(models.Model):
 
 class Paper(models.Model):
     title = models.CharField(max_length=255)
-    authors = models.CharField(max_length=255)
-    year = models.IntegerField()
+    authors = models.CharField(max_length=255, blank=True)
+    year = models.IntegerField(null=True, blank=True)
     journal = models.CharField(max_length=255, blank=True)
     keywords = models.CharField(max_length=255, blank=True)
+    abstract = models.TextField(blank=True)
+    doi = models.CharField(max_length=255, blank=True)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
+    auto_extracted = models.BooleanField(default=False)
     bookmarked = models.BooleanField(default=False)
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="papers")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -50,8 +63,18 @@ class UserProfile(models.Model):
     full_name = models.CharField(max_length=150, blank=True)
     university = models.CharField(max_length=255, blank=True)
     department = models.CharField(max_length=150, blank=True)
+    OCCUPATION_CHOICES = [
+        ("student", "Student"),
+        ("researcher", "Researcher"),
+        ("faculty", "Faculty / Professor"),
+        ("professional", "Working professional"),
+        ("other", "Other"),
+    ]
+    occupation_type = models.CharField(max_length=20, choices=OCCUPATION_CHOICES, default="student")
+    occupation_title = models.CharField(max_length=150, blank=True)
     student_id = models.CharField(max_length=100, blank=True)
     study_level = models.CharField(max_length=100, blank=True)
+    avatar = models.FileField(upload_to=avatar_upload_path, blank=True)
     bio = models.TextField(blank=True)
     email_notifications = models.BooleanField(default=True)
     research_tips = models.BooleanField(default=True)
@@ -169,6 +192,40 @@ class UploadedPaperFile(models.Model):
     original_filename = models.CharField(max_length=255)
     extracted_text = models.TextField(blank=True)
     processing_status = models.CharField(max_length=30, default='uploaded')
+    sha256 = models.CharField(max_length=64, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self): return self.original_filename
+
+
+class ResearchTopic(models.Model):
+    """A node in a project's topic map, with an optional research question or gap."""
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="topics")
+    name = models.CharField(max_length=255)
+    gap = models.TextField(blank=True)
+    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="children")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class ComparisonEntry(models.Model):
+    """One row of a project's side-by-side paper comparison."""
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="comparison_entries")
+    title = models.CharField(max_length=255)
+    method = models.CharField(max_length=255, blank=True)
+    sample = models.CharField(max_length=255, blank=True)
+    finding = models.TextField(blank=True)
+    limitation = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.title

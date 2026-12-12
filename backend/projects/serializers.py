@@ -2,16 +2,104 @@ from django.contrib.auth.models import User
 from rest_framework import serializers
 from .models import (Project, Paper, Note, UserProfile, Citation, Milestone,
     ResearchConversation, ResearchMessage, LiteratureMatrixEntry, ResearchTask,
-    ResearchEvent, UploadedPaperFile)
+    ResearchEvent, UploadedPaperFile, ResearchTopic, ComparisonEntry)
+
+
+AVATAR_MAX_BYTES = 3 * 1024 * 1024
+
+
+def sniff_image_extension(header):
+    """Return the real image type from the first bytes, ignoring the file name."""
+    if header.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if header[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return ".webp"
+    return None
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(source='user.email', read_only=True)
+    username = serializers.CharField(source="user.username", read_only=True)
+    email = serializers.EmailField(source="user.email", required=False)
+    avatar = serializers.FileField(write_only=True, required=False)
+    remove_avatar = serializers.BooleanField(write_only=True, required=False, default=False)
+    avatar_url = serializers.SerializerMethodField()
+
     class Meta:
         model = UserProfile
-        fields = ['email','full_name','university','department','student_id','study_level','bio',
-                  'email_notifications','research_tips','created_at','updated_at']
-        read_only_fields = ['email','created_at','updated_at']
+        fields = ["username", "email", "full_name", "occupation_type", "occupation_title", "university", "department",
+                  "student_id", "study_level", "bio", "email_notifications", "research_tips",
+                  "avatar", "remove_avatar", "avatar_url", "created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at"]
+
+    def get_avatar_url(self, obj):
+        if not obj.avatar:
+            return None
+        from rest_framework.reverse import reverse
+        request = self.context.get("request")
+        stamp = int(obj.updated_at.timestamp()) if obj.updated_at else 0
+        return reverse("profile-avatar", request=request) + f"?v={stamp}"
+
+    def validate_email(self, value):
+        value = value.strip()
+        user = self.instance.user if self.instance else None
+        if User.objects.filter(email__iexact=value).exclude(pk=getattr(user, "pk", None)).exists():
+            raise serializers.ValidationError("This email address is already used by another account.")
+        return value
+
+    def validate_avatar(self, file):
+        if file.size > AVATAR_MAX_BYTES:
+            raise serializers.ValidationError("Choose a picture smaller than 3 MB.")
+        header = file.read(16)
+        file.seek(0)
+        if not sniff_image_extension(header):
+            raise serializers.ValidationError("Use a JPG, PNG, GIF or WebP image.")
+        return file
+
+    def validate(self, attrs):
+        kind = attrs.get("occupation_type", getattr(self.instance, "occupation_type", "student"))
+        if kind == "student":
+            attrs.setdefault("occupation_title", "")
+            attrs["occupation_title"] = ""
+        else:
+            attrs["student_id"] = ""
+            attrs["study_level"] = ""
+        return attrs
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+        new_file = validated_data.pop("avatar", None)
+        remove = validated_data.pop("remove_avatar", False)
+
+        if "email" in user_data:
+            instance.user.email = user_data["email"]
+            instance.user.save(update_fields=["email"])
+
+        old_file = instance.avatar if instance.avatar else None
+        if new_file is not None:
+            ext = sniff_image_extension(new_file.read(16)) or ".jpg"
+            new_file.seek(0)
+            new_file.name = "avatar" + ext
+            instance.avatar = new_file
+        elif remove:
+            instance.avatar = None
+
+        for key, value in validated_data.items():
+            setattr(instance, key, value)
+        instance.save()
+
+        # Close any cached handle before removing the previous avatar.
+        if old_file and (new_file is not None or remove):
+            try:
+                old_file.close()
+            except (OSError, ValueError):
+                pass
+            old_file.storage.delete(old_file.name)
+
+        return instance
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -41,10 +129,30 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 
 class PaperSerializer(serializers.ModelSerializer):
+    has_pdf = serializers.SerializerMethodField()
+    pdf_id = serializers.SerializerMethodField()
+    pdf_status = serializers.SerializerMethodField()
+    download_url = serializers.SerializerMethodField()
     class Meta:
         model = Paper
         fields = '__all__'
-        read_only_fields = ['id','created_at']
+        read_only_fields = ['id','created_at','auto_extracted','page_count']
+    def _latest_pdf(self, obj):
+        files = list(obj.uploaded_files.all())
+        return max(files, key=lambda f: (f.created_at, f.id)) if files else None
+    def get_has_pdf(self, obj): return self._latest_pdf(obj) is not None
+    def get_pdf_id(self, obj):
+        f = self._latest_pdf(obj)
+        return f.id if f else None
+    def get_pdf_status(self, obj):
+        f = self._latest_pdf(obj)
+        return f.processing_status if f else None
+    def get_download_url(self, obj):
+        f = self._latest_pdf(obj)
+        request = self.context.get('request')
+        if not f or not request: return None
+        from rest_framework.reverse import reverse
+        return reverse('paper-upload-download', kwargs={'pk': f.id}, request=request)
     def validate_project(self, project):
         if project.owner != self.context['request'].user:
             raise serializers.ValidationError("You cannot use another user's project.")
@@ -183,3 +291,36 @@ class UploadedPaperFileSerializer(serializers.ModelSerializer):
         if paper and paper.project.owner_id != user.id: raise serializers.ValidationError({'paper':'Paper does not belong to you.'})
         if project and paper and paper.project_id != project.id: raise serializers.ValidationError('Paper must belong to the selected project.')
         return attrs
+
+
+class ResearchTopicSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ResearchTopic
+        fields = ["id", "project", "name", "gap", "parent", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_project(self, project):
+        if project.owner_id != self.context["request"].user.id:
+            raise serializers.ValidationError("Project does not belong to you.")
+        return project
+
+    def validate(self, attrs):
+        parent = attrs.get("parent")
+        project = attrs.get("project") or (self.instance.project if self.instance else None)
+        if parent is not None and project is not None and parent.project_id != project.id:
+            raise serializers.ValidationError({"parent": "The parent topic must be in the same project."})
+        if self.instance is not None and parent is not None and parent.pk == self.instance.pk:
+            raise serializers.ValidationError({"parent": "A topic cannot be its own parent."})
+        return attrs
+
+
+class ComparisonEntrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ComparisonEntry
+        fields = ["id", "project", "title", "method", "sample", "finding", "limitation", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_project(self, project):
+        if project.owner_id != self.context["request"].user.id:
+            raise serializers.ValidationError("Project does not belong to you.")
+        return project

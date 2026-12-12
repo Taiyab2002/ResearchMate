@@ -1,19 +1,31 @@
+import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+from io import BytesIO
 from datetime import date
 from pathlib import Path
 
 from django.db.models import Q
 from django.utils import timezone
-from django.http import FileResponse
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import FileResponse, Http404
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import generics, viewsets, status, serializers
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
@@ -21,11 +33,13 @@ from rest_framework_simplejwt.exceptions import TokenError
 from .ai_provider import AIProviderError, chat as ai_chat, is_configured as ai_is_configured
 from .models import (Project, Paper, Note, UserProfile, Citation, Milestone,
     ResearchConversation, ResearchMessage, LiteratureMatrixEntry, ResearchTask,
-    ResearchEvent, UploadedPaperFile)
+    ResearchEvent, UploadedPaperFile, ResearchTopic, ComparisonEntry)
+from .paper_scan import extract_pdf_info
 from .serializers import (RegisterSerializer, UserProfileSerializer, ProjectSerializer,
     PaperSerializer, NoteSerializer, CitationSerializer, MilestoneSerializer,
     ResearchConversationSerializer, LiteratureMatrixEntrySerializer,
-    ResearchTaskSerializer, ResearchEventSerializer, UploadedPaperFileSerializer, ResearchMessageSerializer)
+    ResearchTaskSerializer, ResearchEventSerializer, UploadedPaperFileSerializer, ResearchMessageSerializer,
+    ResearchTopicSerializer, ComparisonEntrySerializer)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -36,9 +50,104 @@ class RegisterView(generics.CreateAPIView):
 class ProfileView(generics.RetrieveUpdateAPIView):
     serializer_class = UserProfileSerializer
     permission_classes = [IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
     def get_object(self):
         profile, _ = UserProfile.objects.get_or_create(user=self.request.user)
         return profile
+
+
+class ProfileAvatarView(APIView):
+    """Serves the signed-in user's own profile picture (never anyone else's)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        profile, _ = UserProfile.objects.get_or_create(user=request.user)
+        if not profile.avatar:
+            raise Http404("No profile picture.")
+        types = {".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp"}
+        content_type = types.get(os.path.splitext(profile.avatar.name)[1].lower(), "application/octet-stream")
+        try:
+            # Read the stored image and close its disk handle before returning.
+            # BytesIO keeps the response independent from the storage file on Windows.
+            with profile.avatar.open("rb") as avatar_file:
+                avatar_content = avatar_file.read()
+            response = FileResponse(BytesIO(avatar_content), content_type=content_type)
+        except (FileNotFoundError, OSError):
+            raise Http404("No profile picture.")
+        response["Cache-Control"] = "private, max-age=3600"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        current = request.data.get("current_password") or ""
+        new = request.data.get("new_password") or ""
+        if not request.user.check_password(current):
+            return Response({"current_password": ["Your current password is not correct."]}, status=400)
+        if current == new:
+            return Response({"new_password": ["Choose a password that is different from the current one."]}, status=400)
+        try:
+            validate_password(new, request.user)
+        except DjangoValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=400)
+        request.user.set_password(new)
+        request.user.save(update_fields=["password"])
+        return Response({"detail": "Password updated."})
+
+
+class PasswordResetThrottle(AnonRateThrottle):
+    rate = '8/hour'
+
+
+class PasswordResetRequestView(APIView):
+    """Emails a reset link. The answer is always the same so it cannot be used to find out who has an account."""
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip()
+        if not email:
+            return Response({"email": ["Enter the email address of your account."]}, status=400)
+        for user in get_user_model().objects.filter(email__iexact=email, is_active=True)[:3]:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            link = f"{settings.FRONTEND_URL}/reset-password.html?uid={uid}&token={token}"
+            send_mail(
+                "Reset your ResearchMate password",
+                f"Hi {user.username},\n\nSomeone asked to reset the password for your ResearchMate account.\n"
+                f"Open this link to choose a new one (it expires in 3 days):\n\n{link}\n\n"
+                "If this wasn't you, you can ignore this email and your password will stay the same.",
+                None, [user.email], fail_silently=True)
+            if 'console' in settings.EMAIL_BACKEND:
+                # Local development: the console email is quoted-printable (it garbles links), so print a copyable one.
+                print(f"[ResearchMate] Password reset link for {user.username}: {link}", flush=True)
+        return Response({"detail": "If an account uses that email, a reset link is on its way."})
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request):
+        User = get_user_model()
+        try:
+            user = User.objects.get(pk=force_str(urlsafe_base64_decode(request.data.get("uid") or "")))
+        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+            user = None
+        if user is None or not default_token_generator.check_token(user, request.data.get("token") or ""):
+            return Response({"detail": "This reset link is invalid or has expired. Request a new one."}, status=400)
+        new = request.data.get("new_password") or ""
+        try:
+            validate_password(new, user)
+        except DjangoValidationError as exc:
+            return Response({"new_password": list(exc.messages)}, status=400)
+        user.set_password(new)
+        user.save(update_fields=["password"])
+        return Response({"detail": "Password updated. You can log in now."})
 
 
 class LogoutView(APIView):
@@ -57,15 +166,138 @@ class OwnedModelViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
 
+def remove_uploads(queryset):
+    """Delete upload records and close any open file handle before removing the file."""
+    for obj in list(queryset):
+        stored = obj.file
+        if stored:
+            try:
+                stored.close()
+            except (OSError, ValueError):
+                pass
+        obj.delete()
+        if stored:
+            stored.delete(save=False)
+
+
 class ProjectViewSet(OwnedModelViewSet):
     serializer_class = ProjectSerializer
     def get_queryset(self): return Project.objects.filter(owner=self.request.user).order_by('-created_at')
     def perform_create(self, serializer): serializer.save(owner=self.request.user)
+    def perform_destroy(self, instance):
+        remove_uploads(UploadedPaperFile.objects.filter(owner=self.request.user, project=instance))
+        instance.delete()
+
+
+def validate_pdf_upload(uploaded):
+    if not uploaded:
+        raise serializers.ValidationError({'file': 'Choose a PDF file.'})
+    if uploaded.size > 20 * 1024 * 1024:
+        raise serializers.ValidationError({'file': 'Maximum file size is 20 MB.'})
+    if not uploaded.name.lower().endswith('.pdf'):
+        raise serializers.ValidationError({'file': 'Only PDF files are accepted.'})
+    header = uploaded.read(5)
+    uploaded.seek(0)
+    if header != b'%PDF-':
+        raise serializers.ValidationError({'file': 'The file does not appear to be a valid PDF.'})
+
+
+SCAN_FIELDS = ('title', 'authors', 'year', 'journal', 'doi', 'abstract', 'keywords')
+
+
+def scan_report(info):
+    return {
+        'status': info['status'],
+        'detected': [f for f in SCAN_FIELDS if info.get(f)],
+        'missing': [f for f in ('title', 'authors', 'year', 'journal', 'keywords') if not info.get(f)],
+        'sources': info['sources'],
+    }
 
 
 class PaperViewSet(OwnedModelViewSet):
     serializer_class = PaperSerializer
-    def get_queryset(self): return Paper.objects.filter(project__owner=self.request.user).order_by('-created_at')
+    def get_queryset(self):
+        return (Paper.objects.filter(project__owner=self.request.user)
+                .prefetch_related('uploaded_files').order_by('-created_at'))
+
+    def perform_destroy(self, instance):
+        remove_uploads(UploadedPaperFile.objects.filter(owner=self.request.user, paper=instance))
+        instance.delete()
+
+    @action(detail=False, methods=['post'], url_path='scan-upload')
+    def scan_upload(self, request):
+        """Upload a PDF, read it, and create the paper from what the scan finds."""
+        project = Project.objects.filter(id=request.data.get('project') or 0, owner=request.user).first()
+        if not project:
+            return Response({'project': ['Select one of your research projects.']}, status=400)
+        uploaded = request.FILES.get('file')
+        validate_pdf_upload(uploaded)
+
+        digest = hashlib.sha256()
+        for chunk in uploaded.chunks():
+            digest.update(chunk)
+        uploaded.seek(0)
+        duplicate = (UploadedPaperFile.objects.filter(owner=request.user, sha256=digest.hexdigest(), paper__isnull=False)
+                     .select_related('paper').first())
+        if duplicate:
+            return Response({'detail': f'This PDF is already in your library as "{duplicate.paper.title}".',
+                             'paper_id': duplicate.paper_id}, status=status.HTTP_409_CONFLICT)
+
+        upload = UploadedPaperFile.objects.create(
+            owner=request.user, project=project, file=uploaded,
+            original_filename=Path(uploaded.name).name[:255], sha256=digest.hexdigest())
+        try:
+            info = extract_pdf_info(upload.file.path, upload.original_filename)
+        except Exception:
+            remove_uploads(UploadedPaperFile.objects.filter(pk=upload.pk))
+            return Response({'detail': 'This PDF could not be read. It may be damaged or password-protected.'},
+                            status=status.HTTP_422_UNPROCESSABLE_ENTITY)
+
+        paper = Paper.objects.create(
+            project=project, title=info['title'], authors=info['authors'], year=info['year'],
+            journal=info['journal'], keywords=info['keywords'], abstract=info['abstract'],
+            doi=info['doi'], page_count=info['page_count'], auto_extracted=True)
+        upload.paper = paper
+        upload.extracted_text = info['text']
+        upload.processing_status = info['status']
+        upload.save(update_fields=['paper', 'extracted_text', 'processing_status'])
+        paper = self.get_queryset().get(pk=paper.pk)
+        return Response({'paper': PaperSerializer(paper, context={'request': request}).data,
+                         'scan': scan_report(info)}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['get'])
+    def text(self, request, pk=None):
+        """The text read from the paper's PDF, so AI tools can work on the real paper."""
+        paper = self.get_object()
+        upload = (UploadedPaperFile.objects.filter(owner=request.user, paper=paper)
+                  .exclude(extracted_text='').order_by('-created_at').first())
+        text = upload.extracted_text if upload else ''
+        limit = 30000
+        return Response({'title': paper.title, 'has_text': bool(text), 'text': text[:limit],
+                         'truncated': len(text) > limit, 'characters': len(text)})
+
+    @action(detail=True, methods=['post'])
+    def rescan(self, request, pk=None):
+        """Read the stored PDF again and refresh the paper's details from it."""
+        paper = self.get_object()
+        upload = UploadedPaperFile.objects.filter(owner=request.user, paper=paper).order_by('-created_at').first()
+        if not upload:
+            return Response({'detail': 'This paper has no PDF to scan.'}, status=400)
+        try:
+            info = extract_pdf_info(upload.file.path, upload.original_filename)
+        except Exception:
+            return Response({'detail': 'The stored PDF could not be read.'}, status=422)
+        for field in ('title', 'authors', 'year', 'journal', 'keywords', 'abstract', 'doi'):
+            setattr(paper, field, info[field] if info[field] not in ('', None) else getattr(paper, field))
+        paper.page_count = info['page_count']
+        paper.auto_extracted = True
+        paper.save()
+        upload.extracted_text = info['text']
+        upload.processing_status = info['status']
+        upload.save(update_fields=['extracted_text', 'processing_status'])
+        paper = self.get_queryset().get(pk=paper.pk)
+        return Response({'paper': PaperSerializer(paper, context={'request': request}).data,
+                         'scan': scan_report(info)})
 
 
 class NoteViewSet(OwnedModelViewSet):
@@ -181,6 +413,26 @@ class LiteratureMatrixEntryViewSet(OwnedModelViewSet):
     def perform_create(self, serializer): serializer.save(owner=self.request.user)
 
 
+class ProjectScopedViewSet(OwnedModelViewSet):
+    """Rows that belong to a project the user owns; ?project=<id> narrows to one project."""
+    model = None
+
+    def get_queryset(self):
+        qs = self.model.objects.filter(project__owner=self.request.user)
+        project_id = self.request.query_params.get('project')
+        return qs.filter(project_id=project_id) if project_id else qs
+
+
+class ResearchTopicViewSet(ProjectScopedViewSet):
+    serializer_class = ResearchTopicSerializer
+    model = ResearchTopic
+
+
+class ComparisonEntryViewSet(ProjectScopedViewSet):
+    serializer_class = ComparisonEntrySerializer
+    model = ComparisonEntry
+
+
 class ResearchTaskViewSet(OwnedModelViewSet):
     serializer_class = ResearchTaskSerializer
     def get_queryset(self):
@@ -192,8 +444,18 @@ class ResearchTaskViewSet(OwnedModelViewSet):
 
 class ResearchEventViewSet(OwnedModelViewSet):
     serializer_class = ResearchEventSerializer
-    def get_queryset(self): return ResearchEvent.objects.filter(owner=self.request.user).order_by('due_at')
-    def perform_create(self, serializer): serializer.save(owner=self.request.user)
+
+    def get_queryset(self):
+        queryset = ResearchEvent.objects.filter(owner=self.request.user)
+        project_id = self.request.query_params.get("project")
+        if project_id:
+            if not project_id.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(project_id=int(project_id), project__owner=self.request.user)
+        return queryset.order_by("due_at")
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
 
 class PDFUploadViewSet(OwnedModelViewSet):
@@ -203,15 +465,16 @@ class PDFUploadViewSet(OwnedModelViewSet):
     def download(self, request, pk=None):
         obj=self.get_object()
         try:
-            file_handle=obj.file.open('rb')
+            # The upload limit is 20 MB. Read it fully, then close the disk handle
+            # before sending the response to avoid Windows file-lock errors.
+            with obj.file.open('rb') as source_file:
+                file_content = source_file.read()
         except (FileNotFoundError, OSError):
             return Response({'detail':'Stored PDF file is unavailable.'}, status=404)
-        return FileResponse(file_handle, as_attachment=True, filename=obj.original_filename, content_type='application/pdf')
+        return FileResponse(BytesIO(file_content), as_attachment=True,
+                            filename=obj.original_filename, content_type='application/pdf')
     def perform_destroy(self, instance):
-        stored_file=instance.file
-        instance.delete()
-        if stored_file:
-            stored_file.delete(save=False)
+        remove_uploads(UploadedPaperFile.objects.filter(pk=instance.pk, owner=self.request.user))
     def perform_create(self, serializer):
         uploaded=self.request.FILES.get('file')
         if not uploaded: raise serializers.ValidationError({'file':'PDF file is required.'})
@@ -222,8 +485,9 @@ class PDFUploadViewSet(OwnedModelViewSet):
         obj=serializer.save(owner=self.request.user, original_filename=Path(uploaded.name).name[:255])
         try:
             from pypdf import PdfReader
-            reader=PdfReader(obj.file.path)
-            obj.extracted_text='\n'.join((page.extract_text() or '') for page in reader.pages)[:2_000_000]
+            with open(obj.file.path, 'rb') as pdf_stream:
+                reader = PdfReader(pdf_stream)
+                obj.extracted_text='\n'.join((page.extract_text() or '') for page in reader.pages)[:2_000_000]
             obj.processing_status='processed' if obj.extracted_text.strip() else 'no_text'
             # Optional OCR path. Requires OCR_ENABLED=True and OCRmyPDF + Tesseract installed.
             if not obj.extracted_text.strip() and os.environ.get('OCR_ENABLED','false').lower()=='true':
@@ -348,7 +612,8 @@ class TopicGapView(APIView):
             'status':'heuristic_not_verified','notice':'No AI provider configured; heuristic suggestions only.'})
 
 
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def api_health(request):
-    return Response({'status':'ok','authenticated_user':request.user.username})
+    # Public liveness/readiness probe. Never disclose usernames or configuration secrets.
+    return Response({"status": "ok", "ai_configured": ai_is_configured()})

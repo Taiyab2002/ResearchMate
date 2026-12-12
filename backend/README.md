@@ -22,14 +22,18 @@ If the folder already has an old `venv`, rename it to `venv_old` first and creat
 - `DJANGO_SECRET_KEY`: set a new long random secret before any public deployment. The built-in fallback is local-development-only.
 - `DJANGO_DEBUG`: defaults to `True` for local development; set `False` for deployment.
 - `DJANGO_ALLOWED_HOSTS`: comma-separated hosts; defaults to `localhost,127.0.0.1`.
-- `AI_API_KEY`: provider key; leave unset to use the clearly labeled baseline algorithms.
-- `AI_MODEL`: required model name when AI provider is configured.
-- `AI_API_BASE_URL`: optional OpenAI-compatible `/chat/completions` endpoint; defaults to the OpenAI endpoint.
+- `OPENROUTER_API_KEY`: server-side OpenRouter key (legacy `AI_API_KEY` is also accepted).
+- `OPENROUTER_MODEL`: model slug required when provider is configured (legacy `AI_MODEL` is also accepted).
+- `OPENROUTER_BASE_URL`: optional OpenRouter-compatible chat-completions endpoint; defaults to OpenRouter.
 - `AI_REQUEST_TIMEOUT`: provider request timeout in seconds (default 45; capped at 120).
+- `DATABASE_URL`: when set, configures PostgreSQL through `dj-database-url`; blank uses local SQLite.
+- `MEDIA_ROOT`: override local media path; on Render mount a Persistent Disk (for example `/var/data`) and set `MEDIA_ROOT=/var/data/media`.
+- `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`: comma-separated exact origins for deployed frontend.
+- `FRONTEND_URL`: deployed frontend origin/base used by password reset links.
 - `OCR_ENABLED`: set `True` to attempt OCR on image-only PDFs; install OCRmyPDF and Tesseract on the machine first.
 - `DJANGO_EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`: configure SMTP for real reminder delivery.
 
-Do not commit real secrets. Before deploying, configure the secret and allowed hosts securely. SQLite is configured for local development; use a managed production database before deployment.
+Do not commit real secrets. Before deploying, configure the secret and allowed hosts securely. SQLite is used only when `DATABASE_URL` is absent. Production should set `DATABASE_URL` to the Render PostgreSQL connection string.
 
 ## Migrations
 
@@ -53,7 +57,7 @@ python manage.py test projects
 
 ## CORS / frontend
 
-CORS allows `http://127.0.0.1:5500`, `http://localhost:5500`, `http://127.0.0.1:5501`, and `http://localhost:5501`. If Live Server uses another port, add that exact origin to `CORS_ALLOWED_ORIGINS`.
+CORS origins are controlled by `CORS_ALLOWED_ORIGINS`. Local defaults include Live Server ports 5500/5501; production must set the exact frontend origin. Set `CSRF_TRUSTED_ORIGINS` for trusted HTTPS origins.
 
 ## Reminder delivery
 
@@ -72,4 +76,4 @@ Install OCRmyPDF and its Tesseract dependency on the host, then set `OCR_ENABLED
 
 ## Local uploads
 
-Uploaded PDFs are stored under `media/research_pdfs/`. This is local filesystem storage for development. Configure private/object storage and access controls before production deployment.
+Uploaded PDFs are stored under `media/research_pdfs/` by default. For Render, mount a Persistent Disk and point `MEDIA_ROOT` to a directory on that disk. The download endpoint remains authenticated and owner-scoped. Back up the disk separately.
