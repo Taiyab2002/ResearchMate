@@ -304,6 +304,91 @@ button { font: inherit; color: inherit; }
 .sidebar-bottom p { font-family: var(--font-read); font-size: 18px; color: #fff; font-style: italic; }
 .sidebar-bottom small { display: block; margin-top: 4px; color: #8d96c8; font-size: 12.5px; line-height: 1.45; }
 
+/* Signed-in user chip: profile identity and sign-out in the sidebar */
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 8px;
+  border: 1px solid var(--side-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+  transition: background .25s, border-color .25s;
+}
+.sidebar-user:hover {
+  background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .22);
+}
+.sidebar-user-link {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  min-width: 0;
+  gap: 11px;
+  color: var(--side-text-strong);
+}
+.sidebar-user-link:hover { color: #fff; }
+.sidebar-user-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+.sidebar-user-text {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.25;
+}
+.sidebar-user-text strong {
+  overflow: hidden;
+  color: var(--side-text-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-user-text small {
+  display: block;
+  overflow: hidden;
+  margin-top: 3px;
+  color: var(--side-text);
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-signout {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 9px 12px;
+  border: 1px solid var(--side-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--side-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .25s, color .25s, border-color .25s;
+}
+.sidebar-signout:hover {
+  border-color: #e5484d;
+  background: #e5484d;
+  color: #fff;
+}
+
 .dashboard-main { padding: clamp(24px, 4vw, 56px) clamp(20px, 4.4vw, 64px) 40px; min-width: 0; max-width: 1280px; width: 100%; }
 
 .dashboard-header {
