@@ -1,14 +1,24 @@
+
 /* Central API configuration.
- * For split deployments, define window.RESEARCHMATE_API_BASE before this file loads.
- * Same-origin deployments use /api/; local Live Server uses Django on port 8000.
+ * Local development uses Django on port 8000.
+ * Production uses the deployed Render backend.
+ * An explicit window.RESEARCHMATE_API_BASE overrides both.
  */
 (() => {
   'use strict';
+
   const explicit = window.RESEARCHMATE_API_BASE;
-  const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+  const isLocalPreview = ['localhost', '127.0.0.1']
+    .includes(window.location.hostname);
+
   const fallback = isLocalPreview
     ? 'http://127.0.0.1:8000/api/'
-    : `${window.location.origin}/api/`;
-  const apiBase = String(explicit || fallback).trim().replace(/\/+$/, '') + '/';
+    : 'https://researchmate-nhaw.onrender.com/api/';
+
+  const apiBase = String(explicit || fallback)
+    .trim()
+    .replace(/\/+$/, '') + '/';
+
   window.ResearchMateConfig = Object.freeze({ apiBase });
 })();
