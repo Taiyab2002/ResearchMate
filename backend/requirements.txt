@@ -6,3 +6,6 @@ pypdf>=5.0,<7
 python-dotenv>=1.0,<2
 dj-database-url>=2.2,<3
 psycopg[binary]>=3.2,<4
+
+gunicorn>=23,<24
+whitenoise>=6.9,<7
