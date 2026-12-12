@@ -37,6 +37,7 @@ const ROLE_LABELS = {
 
 let originalProfile = null;   // last copy saved on the server
 let pendingAvatar = null;     // { blob, previewUrl } while a new picture is being previewed
+let signingOut = false;
 
 function getAccessToken() {
     return localStorage.getItem("rm_access_token");
@@ -242,6 +243,7 @@ function showProfile(profile) {
     originalProfile = profile;
     fillForm(profile);
     $("usernameBadge").textContent = profile.username || "–";
+    $("signedInAs").textContent = profile.full_name ? `${profile.full_name} (@${profile.username})` : `@${profile.username}`;
     $("memberSince").textContent = profile.created_at ? formatMonth(profile.created_at) : "–";
     $("avatarRemove").hidden = !profile.avatar_url;
     updatePreview();
@@ -554,8 +556,26 @@ $("avatarSave").addEventListener("click", saveAvatar);
 $("avatarCancel").addEventListener("click", clearPendingAvatar);
 $("avatarRemove").addEventListener("click", removeAvatar);
 
-window.addEventListener("beforeunload", event => {
+async function signOut() {
     if (hasUnsavedChanges() || pendingAvatar) {
+        const confirmed = await ui().confirm({
+            title: "Sign out with unsaved changes?",
+            message: "You have changes on this page that haven't been saved. They will be lost.",
+            confirmText: "Sign out anyway",
+            cancelText: "Stay here",
+            tone: "danger"
+        });
+        if (!confirmed) return;
+    }
+    signingOut = true;
+    ui().setLoading($("signOutButton"), true, "Signing out...");
+    await window.ResearchMateSession.signOut();
+}
+
+$("signOutButton").addEventListener("click", signOut);
+
+window.addEventListener("beforeunload", event => {
+    if (!signingOut && (hasUnsavedChanges() || pendingAvatar)) {
         event.preventDefault();
         event.returnValue = "";
     }

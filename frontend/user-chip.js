@@ -77,6 +77,7 @@
   }
 
   window.ResearchMateAvatar = { apply: apply, initials: initialsOf };
+  window.ResearchMateSession = { signOut: logout };
 
   function build() {
     var bottom = document.querySelector('.sidebar-bottom');
@@ -89,13 +90,13 @@
         '<span class="profile-avatar sidebar-user-avatar" aria-hidden="true">?</span>' +
         '<span class="sidebar-user-text"><strong></strong><small></small></span>' +
       '</a>' +
-      '<button type="button" class="sidebar-user-logout" title="Log out" aria-label="Log out"><span aria-hidden="true">⎋</span></button>';
+      '<button type="button" class="sidebar-signout"><span aria-hidden="true">⎋</span> Sign out</button>';
     bottom.parentNode.insertBefore(chip, bottom);
 
     var avatar = chip.querySelector('.sidebar-user-avatar');
     var nameEl = chip.querySelector('strong');
     var subEl = chip.querySelector('small');
-    chip.querySelector('.sidebar-user-logout').addEventListener('click', logout);
+    chip.querySelector('.sidebar-signout').addEventListener('click', logout);
 
     function show(profile) {
       nameEl.textContent = profile.full_name || profile.username || 'Your profile';

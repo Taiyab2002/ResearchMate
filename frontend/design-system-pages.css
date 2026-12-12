@@ -484,3 +484,14 @@ input[type=file]::file-selector-button { margin-right: 12px; padding: 7px 12px; 
 .rm-topic-chip .rm-icon-btn { padding: 0 10px; border-radius: 99px; font-size: 16px; line-height: 1; opacity: .55; }
 .rm-topic-chip:hover .rm-icon-btn { opacity: 1; }
 .rm-topic-node small { display: block; font-weight: 500; font-size: 11.5px; color: var(--text-soft); }
+
+/* Sign out: sidebar button and the card at the bottom of the profile page */
+.sidebar-user { flex-wrap: wrap; }
+.sidebar-signout {
+  flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; padding: 9px 12px;
+  border: 1px solid var(--side-line); border-radius: 10px; background: transparent; color: var(--side-text);
+  font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .25s, color .25s, border-color .25s;
+}
+.sidebar-signout:hover { background: #e5484d; border-color: #e5484d; color: #fff; }
+.signout-card { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.signout-card .btn { flex: none; }
