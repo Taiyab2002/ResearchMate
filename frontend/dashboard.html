@@ -317,19 +317,6 @@
     const profileDropdown =
         document.getElementById("profileDropdown");
 
-    /* The dropdown Sign Out must use the shared session logout routine. */
-    const logoutButton = document.getElementById("logoutButton");
-
-    if (logoutButton) {
-        logoutButton.addEventListener("click", function (event) {
-            event.preventDefault();
-
-            if (window.ResearchMateSession &&
-                typeof window.ResearchMateSession.signOut === "function") {
-                window.ResearchMateSession.signOut();
-                return;
-            }
-
             // Safe local fallback if the shared session script failed to load.
             localStorage.removeItem("rm_access_token");
             localStorage.removeItem("rm_refresh_token");
