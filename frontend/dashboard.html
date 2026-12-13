@@ -154,15 +154,6 @@
                     <div class="profile-dropdown-divider"></div>
 
 
-                    <a
-                        href="index.html"
-                        class="profile-dropdown-item signout"
-                        id="logoutButton"
-                        role="menuitem"
-                    >
-                        <span class="menu-icon" aria-hidden="true">↪</span>
-                        <span>Sign Out</span>
-                    </a>
 
                 </div>
 
@@ -316,14 +307,6 @@
 
     const profileDropdown =
         document.getElementById("profileDropdown");
-
-            // Safe local fallback if the shared session script failed to load.
-            localStorage.removeItem("rm_access_token");
-            localStorage.removeItem("rm_refresh_token");
-            window.location.replace("index.html");
-        });
-    }
-
 
     profileMenuButton.addEventListener("click", function (event) {
 
